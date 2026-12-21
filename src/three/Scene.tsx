@@ -1,0 +1,795 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Environment, Lightformer } from '@react-three/drei';
+import * as THREE from 'three';
+import { anchors } from '../lib/sceneAnchors';
+import { viewBridge } from '../lib/sceneBridge';
+import { bell, clamp, lerp, orbit, scene, smoothstep, smootherstep, type Zone } from '../lib/sceneState';
+import {
+  CAMERA_FOV,
+  COMPACT_BREAKPOINT,
+  buildPoseBook,
+  getLayout,
+  solveCamera,
+  techWeights,
+  type CameraSolution,
+  type PoseBook,
+} from './camera';
+import { ArgusGlasses } from './ArgusGlasses';
+import { ProcessingUnit } from './ProcessingUnit';
+import { RetinalImplant } from './RetinalImplant';
+import { TelemetryModule } from './TelemetryModule';
+import { makeGlowTexture, materials } from './geometry';
+
+/* ------------------------------------------------------------------ */
+/*  Lighting & procedural studio environment                           */
+/* ------------------------------------------------------------------ */
+
+function StudioLighting() {
+  return (
+    <>
+      <ambientLight intensity={0.52} color="#b7cde2" />
+      <directionalLight position={[4.5, 6, 7]} intensity={2.8} color="#f5f9ff" />
+      <directionalLight position={[-6, 2.5, 4]} intensity={1.5} color="#9cc6ee" />
+      <directionalLight position={[1, -4, -5]} intensity={1.8} color="#5d8dba" />
+      <pointLight position={[-2.5, 1.8, 3]} intensity={21} distance={11} decay={2} color="#65bfff" />
+      <pointLight position={[4, 2.5, 2.5]} intensity={14} distance={9} decay={2} color="#eef6ff" />
+
+      <Environment resolution={512} frames={1} environmentIntensity={1.18}>
+        <color attach="background" args={['#0c1826']} />
+        {/* large overhead softbox */}
+        <Lightformer form="rect" intensity={11} color="#eaf3ff" position={[0, 5.5, 3]} scale={[11, 2.2, 1]} target={[0, 0, 0]} />
+        {/* long vertical strip on the left for crisp rim highlights */}
+        <Lightformer form="rect" intensity={12} color="#a6c9ea" position={[-7, 1.5, 2]} scale={[1.6, 9, 1]} target={[0, 0, 0]} />
+        {/* cool key from camera right */}
+        <Lightformer form="rect" intensity={14} color="#ffffff" position={[5.5, 2, 4]} scale={[2.6, 1.2, 1]} target={[0, 0, 0]} />
+        {/* narrow bright strip – creates the long specular line across the lenses */}
+        <Lightformer form="rect" intensity={18} color="#d7ecff" position={[-2.5, 3.6, 5]} scale={[0.5, 5.5, 1]} target={[0, 0, 0]} rotation={[0, 0, 0.5]} />
+        {/* electric blue accent underneath */}
+        <Lightformer form="ring" intensity={6.5} color="#65bfff" position={[0, -3.5, 2]} scale={4.2} target={[0, 0, 0]} />
+        {/* warm-neutral kicker from behind right */}
+        <Lightformer form="circle" intensity={7.5} color="#c9d6e4" position={[5, 1.5, -4]} scale={2.2} target={[0, 0, 0]} />
+        {/* deep blue fill at the rear */}
+        <Lightformer form="rect" intensity={5} color="#3577b0" position={[0, 0.5, -7]} scale={[12, 6, 1]} target={[0, 0, 0]} />
+        {/* small bright dot for eye-light / lens reflections */}
+        <Lightformer form="circle" intensity={24} color="#ffffff" position={[-1.1, 1.1, 6]} scale={0.5} target={[0, 0, 0]} />
+      </Environment>
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Camera director                                                    */
+/* ------------------------------------------------------------------ */
+
+const makeSolution = (): CameraSolution => ({
+  pos: new THREE.Vector3(0, 0.6, 9),
+  target: new THREE.Vector3(0, 0.1, 0),
+  orbit: false,
+  orbitRadius: 12,
+  orbitBaseTarget: new THREE.Vector3(0, 0, 0),
+  orbitBaseElevation: 0.1,
+});
+
+function dampVec(current: THREE.Vector3, target: THREE.Vector3, lambda: number, dt: number) {
+  const k = 1 - Math.exp(-lambda * dt);
+  current.lerp(target, k);
+}
+
+function SceneRig() {
+  const { camera, size } = useThree();
+  const bookRef = useRef<{ compact: boolean; book: PoseBook } | null>(null);
+  const solution = useMemo(makeSolution, []);
+  const smoothPos = useRef(new THREE.Vector3(0, 0.6, 9));
+  const smoothTarget = useRef(new THREE.Vector3(0, 0.1, 0));
+  const prevZone = useRef<Zone | null>(null);
+  const prevCompact = useRef<boolean | null>(null);
+
+  useFrame((state, delta) => {
+    const compact = size.width < COMPACT_BREAKPOINT;
+    if (!bookRef.current || bookRef.current.compact !== compact) {
+      bookRef.current = { compact, book: buildPoseBook(compact) };
+    }
+    const book = bookRef.current.book;
+    const aspect = Math.max(0.35, size.width / Math.max(1, size.height));
+    const dt = Math.min(delta, 0.05);
+    const cameraObj = camera as THREE.PerspectiveCamera;
+
+    if (scene.zone === 'exploded' && scene.orbit && orbit.reset) {
+      orbit.azimuth = 0;
+      orbit.elevation = 0.12;
+      orbit.radiusScale = 1;
+      orbit.lastInteraction = 0;
+      orbit.reset = false;
+    }
+
+    const idleOrbit = orbit.lastInteraction === 0;
+    solveCamera(
+      scene.zone,
+      book,
+      aspect,
+      compact,
+      {
+        heroExit: scene.heroExit,
+        tech: scene.tech,
+        explodedEnter: scene.explodedEnter,
+        explodedP: scene.explodedP,
+        details: scene.details,
+        finalEnter: scene.finalEnter,
+        orbitAz: orbit.azimuth,
+        orbitEl: orbit.elevation,
+        orbitRadiusScale: orbit.radiusScale,
+        time: state.clock.elapsedTime,
+        idleOrbit,
+        reducedMotion: scene.reducedMotion,
+      },
+      solution,
+    );
+
+    const zoneChanged = prevZone.current !== scene.zone || prevCompact.current !== compact;
+    if (zoneChanged || !scene.ready) {
+      smoothPos.current.copy(solution.pos);
+      smoothTarget.current.copy(solution.target);
+      prevZone.current = scene.zone;
+      prevCompact.current = compact;
+    } else if (!solution.orbit) {
+      dampVec(smoothPos.current, solution.pos, 4.6, dt);
+      dampVec(smoothTarget.current, solution.target, 4.6, dt);
+    }
+
+    if (solution.orbit) {
+      cameraObj.position.copy(solution.pos);
+      cameraObj.lookAt(solution.target);
+      smoothPos.current.copy(solution.pos);
+      smoothTarget.current.copy(solution.target);
+    } else {
+      cameraObj.position.copy(smoothPos.current);
+      if (scene.ready && !scene.reducedMotion) {
+        const t = state.clock.elapsedTime;
+        const px = scene.pointerX;
+        const py = scene.pointerY;
+        cameraObj.position.x += px * 0.13 + Math.sin(t * 0.24) * 0.03;
+        cameraObj.position.y += -py * 0.07 + Math.sin(t * 0.36) * 0.026;
+      }
+      cameraObj.lookAt(smoothTarget.current);
+    }
+
+    if (cameraObj.fov !== CAMERA_FOV) {
+      cameraObj.fov = CAMERA_FOV;
+      cameraObj.updateProjectionMatrix();
+    }
+    viewBridge.camera = cameraObj;
+    viewBridge.width = size.width;
+    viewBridge.height = size.height;
+  });
+
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Product assembly + scroll choreography                             */
+/* ------------------------------------------------------------------ */
+
+function buildCableGeometry(compact: boolean) {
+  const layout = getLayout(compact).vpuTech;
+  const portLocal = new THREE.Vector3(-0.46, 0.97, 0.04);
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...layout.rot));
+  const port = portLocal
+    .clone()
+    .multiplyScalar(layout.scale)
+    .applyQuaternion(quat)
+    .add(new THREE.Vector3(...layout.pos));
+
+  const p0 = new THREE.Vector3(2.5, 0.055, -3.04);
+  const p1 = p0.clone().add(new THREE.Vector3(0.12, -0.42, -0.08));
+  const p2 = p0.clone().lerp(port, 0.42).add(new THREE.Vector3(0.28, -0.62, -0.65));
+  const p3 = p0.clone().lerp(port, 0.78).add(new THREE.Vector3(0.2, -0.32, -0.32));
+  const p4 = port.clone().add(new THREE.Vector3(-0.34, 0.14, -0.32));
+
+  const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, port]);
+  return new THREE.TubeGeometry(curve, 84, 0.034, 9, false);
+}
+
+function ModelAssembly() {
+  const { size } = useThree();
+  const root = useRef<THREE.Group>(null);
+  const glassesG = useRef<THREE.Group>(null);
+  const vpuG = useRef<THREE.Group>(null);
+  const implantG = useRef<THREE.Group>(null);
+  const telemetryG = useRef<THREE.Group>(null);
+  const cableMesh = useRef<THREE.Mesh>(null);
+  const appear = useRef(0);
+
+  const cableGeo = useMemo(
+    () => ({
+      desktop: buildCableGeometry(false),
+      compact: buildCableGeometry(true),
+    }),
+    [],
+  );
+  const cableMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#18222f',
+        metalness: 0.15,
+        roughness: 0.46,
+        envMapIntensity: 0.8,
+        transparent: true,
+        opacity: 1,
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      cableGeo.desktop.dispose();
+      cableGeo.compact.dispose();
+      cableMat.dispose();
+    };
+  }, [cableGeo, cableMat]);
+
+  useFrame(({ clock }, delta) => {
+    const t = clock.elapsedTime;
+    const dt = Math.min(delta, 0.05);
+    const compact = size.width < COMPACT_BREAKPOINT;
+    const L = getLayout(compact);
+    const zone = scene.zone;
+    const motion = !scene.reducedMotion;
+    const px = motion ? scene.pointerX : 0;
+    const py = motion ? scene.pointerY : 0;
+    const idle = motion ? t : 0;
+
+    appear.current = scene.ready ? Math.min(1, appear.current + dt * 1.45) : 0;
+    const ap = 1 - Math.pow(1 - appear.current, 3);
+
+    const r = root.current;
+    const g = glassesG.current;
+    const v = vpuG.current;
+    const im = implantG.current;
+    const tm = telemetryG.current;
+    if (!r || !g || !v || !im || !tm) return;
+
+    let cableOpacity = 0;
+
+    if (zone === 'hero') {
+      // ---- hero presentation, flowing into the tech overview as the page scrolls ----
+      const k = smoothstep(0.02, 0.98, scene.heroExit);
+      const kk = k * k * (3 - 2 * k);
+      const ease = 1 - Math.pow(1 - appear.current, 3);
+      const bob = Math.sin(idle * 0.8) * 0.034;
+
+      r.position.set(0, lerp(0.075 + bob - (1 - ease) * 0.35, 0.035, kk), 0);
+      r.rotation.set(
+        lerp(0.032 + py * 0.035 - (1 - ease) * 0.28, 0.02 + py * 0.02, kk),
+        lerp(
+          0.33 + Math.sin(idle * 0.32) * 0.06 + px * 0.065,
+          0.018 + Math.sin(idle * 0.3) * 0.02 + px * 0.028,
+          kk,
+        ),
+        lerp(0.012 + Math.sin(idle * 0.45) * 0.01, 0.004, kk),
+      );
+      r.scale.setScalar(lerp(0.94 + 0.06 * ease, 1, kk));
+
+      g.visible = true;
+      g.position.set(0, lerp(0, 0.02, kk) + Math.sin(idle * 0.75) * 0.01 * kk, 0);
+      g.rotation.set(
+        lerp(Math.sin(idle * 0.4) * 0.012, 0.018 + Math.sin(idle * 0.42) * 0.007, kk),
+        lerp(0.02 + Math.sin(idle * 0.27) * 0.025, 0.02 + Math.sin(idle * 0.3) * 0.02, kk),
+        lerp(0, 0.002 + Math.sin(idle * 0.33) * 0.005, kk),
+      );
+      g.scale.setScalar(1);
+
+      // The VPU joins the composition as the hero hands off to the system overview.
+      const vk = smoothstep(0.42, 1, k);
+      v.visible = vk > 0.004;
+      v.position.set(
+        L.vpuTech.pos[0],
+        L.vpuTech.pos[1] + (1 - vk) * -0.95 + Math.sin(idle * 0.82 + 1.1) * 0.032,
+        L.vpuTech.pos[2],
+      );
+      v.rotation.set(
+        L.vpuTech.rot[0] + Math.sin(idle * 0.55) * 0.016,
+        L.vpuTech.rot[1] - (1 - vk) * 0.5 + Math.sin(idle * 0.4) * 0.035,
+        L.vpuTech.rot[2],
+      );
+      v.scale.setScalar(L.vpuTech.scale * (0.55 + 0.45 * vk));
+
+      im.visible = false;
+      tm.visible = false;
+      cableOpacity = vk;
+    } else if (zone === 'how' || zone === 'specs') {
+      // ---- opaque sections: the canvas is paused underneath ----
+      r.position.set(0, 0.05, 0);
+      r.rotation.set(0.02, 0.018, 0);
+      r.scale.setScalar(1);
+      g.visible = true;
+      v.visible = false;
+      im.visible = false;
+      tm.visible = false;
+      cableOpacity = 0;
+    } else if (zone === 'tech') {
+      // ---- five-chapter immersive product story -----------------------------
+      const f = clamp(scene.tech * 5 - 0.5, 0, 4.35);
+      const weights = techWeights(scene.tech);
+      const ri = smootherstep(2.35, 3.0, f);
+
+      r.position.set(0, 0.035 + Math.sin(idle * 0.7) * 0.028, 0);
+      r.rotation.set(0.02 + py * 0.026, 0.018 + Math.sin(idle * 0.3) * 0.02 + px * 0.028, 0.004);
+      r.scale.setScalar(1);
+
+      g.visible = true;
+      g.position.set(0, 0.02 + Math.sin(idle * 0.75) * 0.01, 0);
+      g.rotation.set(
+        0.018 + Math.sin(idle * 0.42) * 0.007,
+        0.02 + weights.camera * 0.02,
+        0.002 + Math.sin(idle * 0.33) * 0.005,
+      );
+      g.scale.setScalar(1);
+
+      // VPU floats into the system overview alongside the glasses
+      v.visible = true;
+      v.position.set(
+        L.vpuTech.pos[0],
+        L.vpuTech.pos[1] + Math.sin(idle * 0.82 + 1.1) * 0.032,
+        L.vpuTech.pos[2],
+      );
+      v.rotation.set(
+        L.vpuTech.rot[0] + Math.sin(idle * 0.55) * 0.016,
+        L.vpuTech.rot[1] + Math.sin(idle * 0.4) * 0.035,
+        L.vpuTech.rot[2] + Math.sin(idle * 0.32) * 0.008,
+      );
+      v.scale.setScalar(L.vpuTech.scale);
+
+      // Implant flies in for the wireless + electrode chapters
+      if (ri > 0.002) {
+        im.visible = true;
+        im.position.set(
+          L.implantTech.pos[0] - (1 - ri) * 0.4,
+          L.implantTech.pos[1] + (1 - ri) * 2.1 + Math.sin(idle * 0.62 + 2.0) * 0.034 * ri,
+          L.implantTech.pos[2] - (1 - ri) * 1.4,
+        );
+        im.rotation.set(
+          L.implantTech.rot[0] + Math.sin(idle * 0.5 + 0.4) * 0.02 * ri,
+          L.implantTech.rot[1] + (1 - ri) * 0.25 + Math.sin(idle * 0.36) * 0.028 * ri,
+          L.implantTech.rot[2],
+        );
+        im.scale.setScalar(L.implantTech.scale * (0.74 + 0.26 * ri));
+      } else {
+        im.visible = false;
+      }
+      tm.visible = false;
+      cableOpacity = 1;
+    } else if (zone === 'exploded') {
+      // ---- interactive exploded view ----------------------------------------
+      const raw = smootherstep(0.55, 0.995, scene.explodedEnter);
+      const mix = raw;
+      const E = L.exploded;
+      const bob = Math.sin(idle * 0.58 + 0.6) * 0.02 * mix;
+
+      // Blend from the resting tech-composition transforms (mix = 0 matches the
+      // array chapter) so the zone hand-off at explodedEnter = 0.55 is seamless.
+      r.position.set(0, 0.035 + Math.sin(idle * 0.7) * 0.028 * (1 - mix) - mix * 0.045 + bob, 0);
+      r.rotation.set(
+        lerp(0.02 + py * 0.026, 0.02 - 0.07 + py * 0.02, mix),
+        lerp(0.018 + Math.sin(idle * 0.3) * 0.02, Math.sin(idle * 0.26) * 0.012, mix) + px * lerp(0.028, 0.022, mix),
+        lerp(0.004, 0, mix),
+      );
+      r.scale.setScalar(1);
+
+      // Glasses
+      g.visible = true;
+      g.position.set(
+        lerp(0, E.glasses.pos[0], mix),
+        lerp(0.02 + Math.sin(idle * 0.75) * 0.01, E.glasses.pos[1], mix) + Math.sin(idle * 0.7 + 1.2) * 0.026 * mix,
+        lerp(0, E.glasses.pos[2], mix),
+      );
+      g.rotation.set(
+        lerp(0.018, E.glasses.rot[0], mix) + Math.sin(idle * 0.42) * 0.01 * mix,
+        lerp(0.02, E.glasses.rot[1], mix) + Math.sin(idle * 0.31) * 0.022 * mix,
+        lerp(0, E.glasses.rot[2], mix),
+      );
+      g.scale.setScalar(lerp(1, E.glasses.scale, mix));
+
+      // VPU
+      v.visible = true;
+      v.position.set(
+        lerp(L.vpuTech.pos[0], E.vpu.pos[0], mix),
+        lerp(L.vpuTech.pos[1], E.vpu.pos[1], mix) + Math.sin(idle * 0.8 + 1.4) * 0.03 * mix,
+        lerp(L.vpuTech.pos[2], E.vpu.pos[2], mix),
+      );
+      v.rotation.set(
+        lerp(L.vpuTech.rot[0], E.vpu.rot[0], mix) + Math.sin(idle * 0.5) * 0.022 * mix,
+        lerp(L.vpuTech.rot[1], E.vpu.rot[1], mix) + Math.sin(idle * 0.35) * 0.035 * mix,
+        lerp(L.vpuTech.rot[2], E.vpu.rot[2], mix),
+      );
+      v.scale.setScalar(lerp(L.vpuTech.scale, E.vpu.scale, mix));
+
+      // Implant (starts from its final tech-chapter placement)
+      im.visible = true;
+      im.position.set(
+        lerp(L.implantTech.pos[0], E.implant.pos[0], mix),
+        lerp(L.implantTech.pos[1], E.implant.pos[1], mix) + Math.sin(idle * 0.62 + 2.0) * 0.028 * mix,
+        lerp(L.implantTech.pos[2], E.implant.pos[2], mix),
+      );
+      im.rotation.set(
+        lerp(L.implantTech.rot[0], E.implant.rot[0], mix) + Math.sin(idle * 0.46 + 0.6) * 0.018 * mix,
+        lerp(L.implantTech.rot[1], E.implant.rot[1], mix) + Math.sin(idle * 0.34 + 0.2) * 0.022 * mix,
+        lerp(L.implantTech.rot[2], E.implant.rot[2], mix),
+      );
+      im.scale.setScalar(lerp(L.implantTech.scale, E.implant.scale, mix));
+
+      // Wireless telemetry module
+      const tmScale = smoothstep(0.2, 1.0, raw);
+      if (tmScale > 0.004) {
+        tm.visible = true;
+        tm.position.set(
+          E.telemetry.pos[0],
+          lerp(E.telemetry.pos[1] - 1.25, E.telemetry.pos[1], tmScale) + Math.sin(idle * 0.66 + 2.6) * 0.022 * tmScale,
+          lerp(E.telemetry.pos[2] - 0.9, E.telemetry.pos[2], tmScale),
+        );
+        tm.rotation.set(
+          E.telemetry.rot[0] + Math.sin(idle * 0.4 + 1.1) * 0.014 * tmScale,
+          E.telemetry.rot[1] + Math.sin(idle * 0.32 + 0.7) * 0.022 * tmScale,
+          E.telemetry.rot[2],
+        );
+        tm.scale.setScalar(E.telemetry.scale * tmScale);
+      } else {
+        tm.visible = false;
+      }
+
+      cableOpacity = clamp(1 - mix * 4.2, 0, 1);
+    } else if (zone === 'details') {
+      // ---- detail gallery + closing shot ------------------------------------
+      const f = clamp(scene.details * 4 - 0.5, 0, 3);
+      const yaws = [0.025, 0.005, 0.03, 0.085];
+      const i = Math.min(2, Math.floor(f));
+      const yawBase = lerp(yaws[i], yaws[i + 1], smoothstep(0, 1, f - i));
+      const fe = smoothstep(0, 0.9, scene.finalEnter);
+      const yaw = lerp(yawBase, -0.2, fe);
+
+      r.position.set(
+        Math.sin(idle * 0.22) * 0.03 * (1 - fe),
+        0.072 + Math.sin(idle * 0.7) * 0.024 + fe * 0.05,
+        0,
+      );
+      r.rotation.set(
+        0.025 + py * 0.032 + Math.sin(idle * 0.36) * 0.008,
+        yaw + px * 0.05 + Math.sin(idle * 0.28) * 0.018,
+        Math.sin(idle * 0.4) * 0.006,
+      );
+      r.scale.setScalar(1.0);
+
+      g.visible = true;
+      g.position.set(0, 0, 0);
+      g.rotation.set(0, 0, 0);
+      g.scale.setScalar(1);
+
+      v.visible = false;
+      im.visible = false;
+      tm.visible = false;
+      cableOpacity = 0;
+    }
+
+    // ---- cable visibility / opacity ----------------------------------------
+    if (cableMesh.current) {
+      const mat = cableMesh.current.material as THREE.MeshStandardMaterial;
+      cableMesh.current.visible = cableOpacity > 0.025;
+      mat.opacity = cableOpacity;
+      mat.transparent = cableOpacity < 0.999;
+      mat.depthWrite = cableOpacity > 0.5;
+      const targetGeo = compact ? cableGeo.compact : cableGeo.desktop;
+      if (cableMesh.current.geometry !== targetGeo) cableMesh.current.geometry = targetGeo;
+    }
+  });
+
+  return (
+    <group ref={root}>
+      <group ref={glassesG}>
+        <ArgusGlasses />
+      </group>
+      <group ref={vpuG}>
+        <ProcessingUnit />
+      </group>
+      <group ref={implantG}>
+        <RetinalImplant />
+      </group>
+      <group ref={telemetryG}>
+        <TelemetryModule />
+      </group>
+      <mesh ref={cableMesh} material={cableMat} visible={false} frustumCulled={false} />
+    </group>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Additive halo sprites that follow the live components              */
+/* ------------------------------------------------------------------ */
+
+function GlowLayer() {
+  const glowTex = useMemo(() => makeGlowTexture(), []);
+  const cameraGlow = useRef<THREE.Sprite>(null);
+  const vpuGlow = useRef<THREE.Sprite>(null);
+  const linkGlow = useRef<THREE.Sprite>(null);
+  const arrayGlow = useRef<THREE.Sprite>(null);
+  const v = useMemo(() => new THREE.Vector3(), []);
+  const v2 = useMemo(() => new THREE.Vector3(), []);
+
+  useEffect(() => () => glowTex.dispose(), [glowTex]);
+
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const zone = scene.zone;
+    let camW = 0;
+    let vpuW = 0;
+    let linkW = 0;
+    let arrW = 0;
+    let linkTarget: THREE.Object3D | null = anchors.explodedLink;
+
+    if (zone === 'tech') {
+      const w = techWeights(scene.tech);
+      camW = w.camera * 0.62;
+      vpuW = w.vpu * 0.58;
+      linkW = w.telemetry * 0.52;
+      arrW = w.array * 0.68;
+      linkTarget = null;
+    } else if (zone === 'exploded') {
+      const m = smoothstep(0.45, 1.0, scene.explodedEnter);
+      camW = m * 0.16;
+      vpuW = m * 0.14;
+      linkW = m * 0.25;
+      arrW = m * 0.16;
+    } else if (zone === 'details') {
+      const f = clamp(scene.details * 4 - 0.5, 0, 3);
+      camW = bell(f, 2, 0.5) * 0.6 + bell(f, 3, 0.46) * 0.24;
+    }
+    if (scene.reducedMotion) {
+      camW *= 0.85;
+      vpuW *= 0.85;
+      linkW *= 0.85;
+      arrW *= 0.85;
+    }
+    const pulse = scene.reducedMotion ? 0.9 : 0.88 + 0.12 * Math.sin(t * 1.8);
+
+    const place = (sprite: THREE.Sprite | null, anchor: THREE.Object3D | null | undefined, weight: number, size: number) => {
+      if (!sprite) return;
+      const mat = sprite.material as THREE.SpriteMaterial;
+      if (!anchor || weight <= 0.008) {
+        sprite.visible = false;
+        return;
+      }
+      anchor.getWorldPosition(v);
+      sprite.position.copy(v);
+      sprite.visible = true;
+      sprite.scale.setScalar(size);
+      mat.opacity = Math.min(0.85, weight * pulse);
+    };
+
+    place(cameraGlow.current, anchors.cameraLens, camW, 1.15);
+    place(vpuGlow.current, anchors.vpuCenter, vpuW, 2.25);
+
+    if (linkTarget) {
+      place(linkGlow.current, linkTarget, linkW, 2.4);
+    } else if (anchors.glassesTelemetry && anchors.implantCoil) {
+      anchors.glassesTelemetry.getWorldPosition(v);
+      anchors.implantCoil.getWorldPosition(v2);
+      v.lerp(v2, 0.52);
+      v.y += 0.35;
+      if (linkGlow.current) {
+        const mat = linkGlow.current.material as THREE.SpriteMaterial;
+        linkGlow.current.position.copy(v);
+        linkGlow.current.visible = linkW > 0.008;
+        linkGlow.current.scale.setScalar(2.3);
+        mat.opacity = Math.min(0.85, linkW * pulse);
+      }
+    } else if (linkGlow.current) {
+      linkGlow.current.visible = false;
+    }
+
+    place(arrayGlow.current, anchors.implantArray, arrW, 2.9);
+  });
+
+  const makeMat = () =>
+    new THREE.SpriteMaterial({
+      map: glowTex,
+      color: '#7cc6ff',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    });
+
+  // Sprite materials are cheap; created once for the lifetime of the scene.
+  const mats = useMemo(
+    () => ({
+      camera: makeMat(),
+      vpu: makeMat(),
+      link: makeMat(),
+      array: makeMat(),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [glowTex],
+  );
+
+  return (
+    <>
+      <sprite ref={cameraGlow} material={mats.camera} visible={false} renderOrder={8} />
+      <sprite ref={vpuGlow} material={mats.vpu} visible={false} renderOrder={8} />
+      <sprite ref={linkGlow} material={mats.link} visible={false} renderOrder={8} />
+      <sprite ref={arrayGlow} material={mats.array} visible={false} renderOrder={8} />
+    </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Wireless telemetry arcs between glasses and implant               */
+/* ------------------------------------------------------------------ */
+
+const ARC_COUNT = 3;
+const PULSES_PER_ARC = 2;
+
+function WirelessLink() {
+  const group = useRef<THREE.Group>(null);
+  const meshes = useRef<(THREE.Mesh | null)[]>([]);
+  const pulses = useRef<(THREE.Sprite | null)[]>([]);
+  const frameSkip = useRef(0);
+  const glowTex = useMemo(() => makeGlowTexture(), []);
+  const arcMat = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: '#65bfff',
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        toneMapped: false,
+      }),
+    [],
+  );
+  const pulseMat = useMemo(
+    () =>
+      new THREE.SpriteMaterial({
+        map: glowTex,
+        color: '#d6efff',
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        depthTest: false,
+        toneMapped: false,
+      }),
+    [glowTex],
+  );
+
+  const curves = useMemo(
+    () => Array.from({ length: ARC_COUNT }, () => new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()])),
+    [],
+  );
+  const vStart = useMemo(() => new THREE.Vector3(), []);
+  const vEnd = useMemo(() => new THREE.Vector3(), []);
+  const vTmp = useMemo(() => new THREE.Vector3(), []);
+
+  useEffect(() => {
+    return () => {
+      meshes.current.forEach((m) => m?.geometry.dispose());
+      glowTex.dispose();
+      arcMat.dispose();
+      pulseMat.dispose();
+    };
+  }, [glowTex, arcMat, pulseMat]);
+
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    const w = scene.zone === 'tech' ? techWeights(scene.tech).telemetry : 0;
+    const visible = w > 0.012 && !!anchors.glassesTelemetry && !!anchors.implantCoil;
+    if (group.current) group.current.visible = visible;
+    if (!visible) return;
+
+    anchors.glassesTelemetry!.getWorldPosition(vStart);
+    anchors.implantCoil!.getWorldPosition(vEnd);
+    const dist = vStart.distanceTo(vEnd);
+    const height = clamp(dist * 0.3, 0.55, 1.7);
+    frameSkip.current++;
+
+    for (let k = 0; k < ARC_COUNT; k++) {
+      const curve = curves[k];
+      const spread = (k - 1) * 0.42;
+      const pts = curve.points;
+      pts[0].copy(vStart);
+      pts[1].copy(vStart).add(vTmp.set(0.3 + spread * 0.45, height * (0.86 - k * 0.05), 0.3));
+      pts[2].copy(vEnd).add(vTmp.set(-0.24 + spread * 0.4, height * (1.04 - k * 0.03), 0.3 + k * 0.05));
+      pts[3].copy(vEnd);
+
+      const mesh = meshes.current[k];
+      if (mesh && frameSkip.current % 3 === k) {
+        const nextGeo = new THREE.TubeGeometry(curve, 40, 0.017 - k * 0.002, 6, false);
+        mesh.geometry.dispose();
+        mesh.geometry = nextGeo;
+      }
+
+      for (let p = 0; p < PULSES_PER_ARC; p++) {
+        const sprite = pulses.current[k * PULSES_PER_ARC + p];
+        if (!sprite) continue;
+        const u = (t * 0.42 + k * 0.21 + p * 0.5) % 1;
+        curve.getPointAt(u, vTmp);
+        sprite.position.copy(vTmp);
+        const fade = Math.sin(u * Math.PI);
+        sprite.scale.setScalar(0.16 + 0.26 * fade);
+        sprite.material.opacity = clamp(w * 1.35, 0, 1) * fade;
+        sprite.visible = fade > 0.03;
+      }
+    }
+
+    arcMat.opacity = clamp(w * 0.62, 0, 0.7) * (0.82 + 0.18 * Math.sin(t * 2.4));
+  });
+
+  return (
+    <group ref={group} visible={false}>
+      {Array.from({ length: ARC_COUNT }).map((_, k) => (
+        <mesh
+          key={k}
+          ref={(m) => { meshes.current[k] = m; }}
+          material={arcMat}
+          renderOrder={7}
+          frustumCulled={false}
+        >
+          <bufferGeometry />
+        </mesh>
+      ))}
+      {Array.from({ length: ARC_COUNT * PULSES_PER_ARC }).map((_, i) => (
+        <sprite key={i} ref={(s) => { pulses.current[i] = s; }} material={pulseMat} renderOrder={9} visible={false} />
+      ))}
+    </group>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Canvas wrapper                                                     */
+/* ------------------------------------------------------------------ */
+
+export function SceneCanvas({ active }: { active: boolean }) {
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      scene.pointerX = (e.clientX / window.innerWidth) * 2 - 1;
+      scene.pointerY = (e.clientY / window.innerHeight) * 2 - 1;
+    };
+    const onLeave = () => {
+      scene.pointerX = 0;
+      scene.pointerY = 0;
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerleave', onLeave);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
+
+  return (
+    <div className="scene-layer" aria-hidden="true">
+      <Canvas
+        frameloop={active ? 'always' : 'never'}
+        dpr={[1, 1.75]}
+        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        camera={{ fov: CAMERA_FOV, near: 0.1, far: 150, position: [0, 0.6, 9] }}
+        resize={{ scroll: false, debounce: { scroll: 50, resize: 80 } }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = 1.22;
+        }}
+      >
+        <StudioLighting />
+        <SceneRig />
+        <ModelAssembly />
+        <GlowLayer />
+        <WirelessLink />
+      </Canvas>
+    </div>
+  );
+}
+
+/* re-export for overlays that share the material palette */
+export { materials };

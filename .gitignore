@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+
+# build output (built in CI for GitHub Pages)
+dist/
+*.tsbuildinfo
+
+# local archives / misc
+*.zip
+.DS_Store
+
+# pre-existing local folders that are not part of this project
+awesome-free-llm-apis/
+config/
+logs/
+wayve-darshit-hagoda/

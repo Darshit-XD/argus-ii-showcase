@@ -1,0 +1,107 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import { LoadingScreen } from './components/LoadingScreen';
+import { Navbar } from './components/Navbar';
+import { HeroSection, HeroWordmark } from './components/Hero';
+import { TechnologySection } from './components/TechnologySection';
+import { ExplodedSection } from './components/ExplodedSection';
+import { HowItWorks } from './components/HowItWorks';
+import { Specifications } from './components/Specifications';
+import { DetailsSection } from './components/DetailsSection';
+import { FinalSection } from './components/FinalSection';
+import { SceneCanvas } from './three/Scene';
+import { useOrbitInput } from './hooks/useOrbitInput';
+import { useSceneZone } from './hooks/useSceneZone';
+import { scene } from './lib/sceneState';
+import {
+  ScrollTrigger,
+  destroySmoothScroll,
+  initSmoothScroll,
+  setScrollLock,
+} from './lib/smoothScroll';
+
+export default function App() {
+  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
+  const zone = useSceneZone();
+  useOrbitInput();
+
+  useEffect(() => {
+    initSmoothScroll();
+
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const applyReduced = () => {
+      scene.reducedMotion = mq.matches;
+    };
+    applyReduced();
+    mq.addEventListener('change', applyReduced);
+
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+
+    // Hold the page at the top while the loader is on screen.
+    setScrollLock(true);
+    document.documentElement.classList.add('is-loading');
+    window.scrollTo(0, 0);
+
+    const onLoad = () => ScrollTrigger.refresh();
+    window.addEventListener('load', onLoad);
+
+    // Web fonts can shift layout after first paint.
+    document.fonts?.ready.then(() => {
+      ScrollTrigger.refresh();
+    });
+
+    return () => {
+      mq.removeEventListener('change', applyReduced);
+      window.removeEventListener('load', onLoad);
+      destroySmoothScroll();
+      ScrollTrigger.getAll().forEach((t) => t.kill());
+      document.documentElement.classList.remove('is-loading', 'scroll-locked');
+    };
+  }, []);
+
+  const finishLoading = useCallback(() => {
+    setReady(true);
+    scene.ready = true;
+    setLoading(false);
+    setScrollLock(false);
+    document.documentElement.classList.remove('is-loading');
+    window.scrollTo(0, 0);
+    window.setTimeout(() => ScrollTrigger.refresh(), 120);
+    window.setTimeout(() => ScrollTrigger.refresh(), 700);
+  }, []);
+
+  const canvasActive = zone === 'hero' || zone === 'tech' || zone === 'exploded' || zone === 'details';
+
+  return (
+    <>
+      <div className="backdrop" aria-hidden="true">
+        <div className="backdrop__grid" />
+        <div className="backdrop__glow backdrop__glow--a" />
+        <div className="backdrop__glow backdrop__glow--b" />
+        <div className="backdrop__vignette" />
+      </div>
+
+      <HeroWordmark ready={ready} />
+
+      <SceneCanvas active={canvasActive} />
+
+      <div className="page">
+        <HeroSection ready={ready} />
+        <TechnologySection />
+        <ExplodedSection />
+        <HowItWorks />
+        <Specifications />
+        <DetailsSection />
+        <FinalSection />
+      </div>
+
+      <div className="grain" aria-hidden="true" />
+      <Navbar ready={ready} />
+
+      <AnimatePresence>{loading && <LoadingScreen onFinished={finishLoading} />}</AnimatePresence>
+    </>
+  );
+}
