@@ -1,3 +1,9 @@
+/* Tailwind CSS v4 — utilities + theme only. Preflight is intentionally omitted so the
+   bespoke layout and 3D layers are unaffected; unlayered app CSS still takes precedence. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
 /* ==========================================================================
    ARGUS II — Bionic Vision System · Editorial 3D showcase
    Palette: midnight navy #122033 · titanium silver #C7D0D8 · ice white #F4F7FA
@@ -2579,6 +2585,28 @@ html.is-orbiting .exploded__sticky {
   background:
     radial-gradient(90% 70% at 50% 32%, transparent 40%, rgba(13, 22, 35, 0.6) 100%),
     linear-gradient(180deg, rgba(13, 23, 37, 0.5) 0%, transparent 20%, transparent 45%, rgba(13, 23, 37, 0.78) 68%, rgba(13, 23, 37, 0.985) 100%);
+}
+
+.closing__aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  mix-blend-mode: screen;
+  /* Re-tint the mist's magenta core toward the Argus electric blue */
+  filter: hue-rotate(-122deg) saturate(0.92);
+  opacity: 0.46;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 16%, #000 38%, #000 56%, transparent 74%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.85) 16%, #000 38%, #000 56%, transparent 74%);
+}
+
+.closing__aurora-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
 }
 
 .closing__content {

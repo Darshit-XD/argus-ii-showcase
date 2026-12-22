@@ -33,7 +33,20 @@ npm run preview
 - Five-step How It Works sequence with animated diagrams
 - Technical specifications with array and placement schematics
 - Four product-detail close-ups and a full-screen closing with historical disclaimer
+- Closing aurora powered by the WebGL `AnimatedGradient` shader (`src/components/ui/animated-gradient.tsx`)
 - Reduced-motion support and desktop / tablet / mobile / landscape layouts
+
+## Animated gradient component
+
+`AnimatedGradient` was integrated shadcn-style, so the project now includes the minimal setup it expects:
+
+- `@` path alias to `src/` in both `vite.config.ts` and `tsconfig.json`
+- `src/lib/utils.ts` with `cn()` (`clsx` + `tailwind-merge`)
+- Tailwind CSS v4 via `@tailwindcss/vite`, imported in `src/styles.css` without preflight so the existing custom layout and typography are untouched
+- `components.json` for shadcn CLI compatibility
+- `src/components/ui/animated-gradient.tsx` (component, variants `mist`, `lava`, `vortex`) and `src/components/ui/animated-gradient-demo.tsx` (standalone usage example)
+
+In the showcase it is mounted inside the closing section (`src/components/FinalSection.tsx`) as a full-bleed, pointer-transparent, screen-blended aurora tinted to the electric-blue Argus palette. It only mounts while the closing section is near the viewport (so the second WebGL context does not run during the rest of the story) and is skipped entirely for `prefers-reduced-motion: reduce`.
 
 ## Notes
 

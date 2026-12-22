@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUp } from 'lucide-react';
 import { scene } from '../lib/sceneState';
 import { ScrollTrigger, scrollToTarget } from '../lib/smoothScroll';
+import { AnimatedGradient } from './ui/animated-gradient';
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
@@ -10,6 +11,23 @@ export function FinalSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const stickyRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
+  const [auroraActive, setAuroraActive] = useState(false);
+
+  // Mount the animated mist only while the closing section is near the viewport,
+  // and never for visitors who prefer reduced motion.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || reduced) {
+      setAuroraActive(false);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => setAuroraActive(entry.isIntersecting),
+      { rootMargin: '30% 0px 30% 0px' },
+    );
+    io.observe(section);
+    return () => io.disconnect();
+  }, [reduced]);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -45,6 +63,17 @@ export function FinalSection() {
     <section id="closing" ref={sectionRef} className="closing" aria-labelledby="closing-heading">
       <div className="closing__sticky" ref={stickyRef}>
         <div className="closing__scrim" aria-hidden="true" />
+
+        {auroraActive && (
+          <div className="closing__aurora" aria-hidden="true">
+            <AnimatedGradient
+              variant="mist"
+              speed={0.55}
+              opacity={0.72}
+              className="closing__aurora-field"
+            />
+          </div>
+        )}
 
         <div className="closing__content container">
           <motion.div className="closing__eyebrow" {...rise(0)}>
