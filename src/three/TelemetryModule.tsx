@@ -10,7 +10,7 @@ function makeLinkLabel(text: string) {
   canvas.height = 96;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 512, 96);
-  ctx.fillStyle = 'rgba(199, 208, 216, 0.8)';
+  ctx.fillStyle = 'rgba(232, 240, 248, 0.82)';
   ctx.font = '500 34px "IBM Plex Mono", monospace';
   if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '8px';
   ctx.textAlign = 'center';
@@ -92,19 +92,19 @@ export function TelemetryModule() {
       ]),
     ];
     const arcMat = new THREE.MeshBasicMaterial({
-      color: '#65bfff',
+      color: '#2563eb',
       transparent: true,
       opacity: 0.55,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       toneMapped: false,
     });
     const spriteMat = new THREE.SpriteMaterial({
       map: glowTex,
-      color: '#bfe6ff',
+      color: '#ffffff',
       transparent: true,
       opacity: 0.95,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       depthWrite: false,
       toneMapped: false,
     });
@@ -174,7 +174,7 @@ export function TelemetryModule() {
       {/* Subtle mounting rail below the coils */}
       <mesh position={[0, -0.52, 0.04]}>
         <boxGeometry args={[2.2, 0.025, 0.5]} />
-        <meshStandardMaterial color="#2a3644" metalness={0.9} roughness={0.4} transparent opacity={0.65} />
+        <meshStandardMaterial color="#3a4a5e" metalness={0.9} roughness={0.4} transparent opacity={0.7} />
       </mesh>
 
       {/* Tiny engraved identifiers */}

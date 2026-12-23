@@ -28,12 +28,14 @@ npm run preview
 
 ## Highlights
 
-- Floating glass navigation, oversized wordmark hero, scroll-driven 3D technology story
+- Bright, white, multi-colour editorial theme with a light-tuned Three.js model
+- Floating glass navigation, oversized wordmark hero, and a 3D glasses model that stays on stage through every chapter (including How It Works and Specifications)
+- Scroll-driven 3D technology story with five chapters
 - Interactive exploded engineering view (drag to orbit, reset view, anchored callouts)
-- Five-step How It Works sequence with animated diagrams
+- Six-stage How It Works sequence with animated diagrams, ending in an illustrative retinitis pigmentosa comparison — vision before Argus II (constricted, blurred tunnel) and with Argus II (coarse phosphene pattern)
 - Technical specifications with array and placement schematics
 - Four product-detail close-ups and a full-screen closing with historical disclaimer
-- Closing aurora powered by the WebGL `AnimatedGradient` shader (`src/components/ui/animated-gradient.tsx`)
+- Site-wide animated gradient aurora powered by the WebGL `AnimatedGradient` shader (`src/components/SiteAurora.tsx`), with soft paper veils blending one section into the next
 - Reduced-motion support and desktop / tablet / mobile / landscape layouts
 
 ## Animated gradient component
@@ -46,7 +48,7 @@ npm run preview
 - `components.json` for shadcn CLI compatibility
 - `src/components/ui/animated-gradient.tsx` (component, variants `mist`, `lava`, `vortex`) and `src/components/ui/animated-gradient-demo.tsx` (standalone usage example)
 
-In the showcase it is mounted inside the closing section (`src/components/FinalSection.tsx`) as a full-bleed, pointer-transparent, screen-blended aurora tinted to the electric-blue Argus palette. It only mounts while the closing section is near the viewport (so the second WebGL context does not run during the rest of the story) and is skipped entirely for `prefers-reduced-motion: reduce`.
+In the showcase, `src/components/SiteAurora.tsx` mounts two slow `mist` fields in a fixed, pointer-transparent layer above the paper backdrop and below the WebGL glasses and page content. One field is hue-shifted cool (cobalt/teal) and the other warm (coral/violet), so the moving colour wash reads through every section rather than only at the closing. A static multi-colour wash sits underneath. Section scrims share matching paper fades at their boundaries so the transitions between chapters and from Details into Closing blend together. Under `prefers-reduced-motion: reduce` the shader fields are not mounted and the static colour wash remains.
 
 ## Notes
 

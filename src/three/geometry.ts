@@ -195,10 +195,10 @@ export function makeGlowTexture() {
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, 'rgba(150, 215, 255, 0.95)');
-  g.addColorStop(0.16, 'rgba(101, 191, 255, 0.55)');
-  g.addColorStop(0.42, 'rgba(65, 130, 210, 0.18)');
-  g.addColorStop(1, 'rgba(10, 30, 60, 0)');
+  g.addColorStop(0, 'rgba(125, 190, 255, 0.95)');
+  g.addColorStop(0.18, 'rgba(59, 130, 246, 0.52)');
+  g.addColorStop(0.45, 'rgba(37, 99, 235, 0.2)');
+  g.addColorStop(1, 'rgba(37, 99, 235, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -382,65 +382,66 @@ export function makeGrilleTexture() {
 /* ------------------------------------------------------------------ */
 
 export const materials = {
+  // ---- light studio palette: slate graphite, brushed titanium, cobalt accents ----
   frame: new THREE.MeshPhysicalMaterial({
-    color: '#1a2330',
-    metalness: 0.94,
-    roughness: 0.27,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 1.25,
+    color: '#2c3b50',
+    metalness: 0.68,
+    roughness: 0.34,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 0.92,
   }),
   frameEdge: new THREE.MeshPhysicalMaterial({
-    color: '#2b3644',
-    metalness: 0.96,
-    roughness: 0.2,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.16,
-    envMapIntensity: 1.4,
+    color: '#455b75',
+    metalness: 0.78,
+    roughness: 0.26,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.18,
+    envMapIntensity: 1.05,
   }),
   titanium: new THREE.MeshPhysicalMaterial({
-    color: '#c8d2dc',
+    color: '#cfd9e4',
     metalness: 1,
-    roughness: 0.2,
+    roughness: 0.18,
     clearcoat: 0.35,
     clearcoatRoughness: 0.18,
-    envMapIntensity: 1.5,
+    envMapIntensity: 1.4,
   }),
   titaniumDark: new THREE.MeshPhysicalMaterial({
-    color: '#90a1b0',
+    color: '#93a5b8',
     metalness: 1,
-    roughness: 0.3,
-    envMapIntensity: 1.25,
+    roughness: 0.28,
+    envMapIntensity: 1.2,
   }),
   gunmetal: new THREE.MeshPhysicalMaterial({
-    color: '#44525f',
+    color: '#516377',
     metalness: 0.94,
     roughness: 0.32,
     clearcoat: 0.25,
-    envMapIntensity: 1.15,
+    envMapIntensity: 1.1,
   }),
   graphite: new THREE.MeshPhysicalMaterial({
-    color: '#27323f',
+    color: '#2f3e50',
     metalness: 0.88,
     roughness: 0.36,
     clearcoat: 0.35,
     clearcoatRoughness: 0.3,
-    envMapIntensity: 1.05,
+    envMapIntensity: 1.0,
   }),
   rubber: new THREE.MeshStandardMaterial({
-    color: '#11161e',
+    color: '#222c39',
     metalness: 0.0,
     roughness: 0.82,
     envMapIntensity: 0.5,
   }),
   cable: new THREE.MeshStandardMaterial({
-    color: '#161f2b',
+    color: '#2f3f53',
     metalness: 0.15,
     roughness: 0.48,
     envMapIntensity: 0.8,
   }),
   lens: new THREE.MeshPhysicalMaterial({
-    color: '#b1d2eb',
+    color: '#a9cdf0',
     metalness: 0,
     roughness: 0.035,
     transmission: 0,
@@ -453,7 +454,7 @@ export const materials = {
     side: THREE.DoubleSide,
   }),
   lensFilm: new THREE.MeshPhysicalMaterial({
-    color: '#6d9cc4',
+    color: '#5f97c9',
     metalness: 0.15,
     roughness: 0.06,
     transparent: true,
@@ -464,7 +465,7 @@ export const materials = {
     side: THREE.DoubleSide,
   }),
   cameraLens: new THREE.MeshPhysicalMaterial({
-    color: '#0e1c2e',
+    color: '#12233a',
     metalness: 0.35,
     roughness: 0.03,
     clearcoat: 1,
@@ -472,13 +473,13 @@ export const materials = {
     envMapIntensity: 2.6,
   }),
   copper: new THREE.MeshPhysicalMaterial({
-    color: '#b27a45',
+    color: '#b98048',
     metalness: 1,
     roughness: 0.28,
     envMapIntensity: 1.35,
   }),
   polyimide: new THREE.MeshPhysicalMaterial({
-    color: '#3a2718',
+    color: '#4a3320',
     metalness: 0.55,
     roughness: 0.34,
     clearcoat: 0.5,
@@ -486,23 +487,23 @@ export const materials = {
     envMapIntensity: 1.1,
   }),
   gold: new THREE.MeshPhysicalMaterial({
-    color: '#d4ad6a',
+    color: '#d6b06d',
     metalness: 1,
     roughness: 0.25,
     envMapIntensity: 1.35,
   }),
   platinum: new THREE.MeshPhysicalMaterial({
-    color: '#e1e8ee',
+    color: '#e4ebf2',
     metalness: 1,
     roughness: 0.17,
     envMapIntensity: 1.5,
   }),
   blueAccent: new THREE.MeshBasicMaterial({
-    color: '#65bfff',
+    color: '#2563eb',
     toneMapped: false,
   }),
   darkGlass: new THREE.MeshBasicMaterial({
-    color: '#0b121d',
+    color: '#101b2b',
     transparent: true,
     opacity: 0.8,
     toneMapped: false,

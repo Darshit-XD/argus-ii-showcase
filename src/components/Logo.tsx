@@ -16,7 +16,7 @@ export function ArgusMark({ size = 28, className = '' }: { size?: number; classN
         strokeWidth="1.3"
       />
       <circle cx="20" cy="20" r="5.6" stroke="currentColor" strokeOpacity="0.65" strokeWidth="1.2" />
-      <circle cx="20" cy="20" r="2.5" fill="#65BFFF" />
+      <circle cx="20" cy="20" r="2.5" fill="#2563EB" />
       <path d="M20 3.5V6.8M20 33.2V36.5" stroke="currentColor" strokeOpacity="0.55" strokeWidth="1.1" strokeLinecap="round" />
     </svg>
   );

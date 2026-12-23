@@ -16,7 +16,7 @@ function ElectrodeFigure() {
   return (
     <div className="array-figure" aria-hidden="true">
       <svg viewBox={`-14 -14 ${w + 28} ${h + 28}`} role="presentation">
-        <rect x="-12" y="-12" width={w + 24} height={h + 24} rx="18" fill="rgba(109,148,185,0.06)" stroke="rgba(199,208,216,0.14)" />
+        <rect x="-12" y="-12" width={w + 24} height={h + 24} rx="18" fill="rgba(37,99,235,0.045)" stroke="rgba(15,38,64,0.12)" />
         {Array.from({ length: rows * cols }, (_, i) => {
           const c = i % cols;
           const r = Math.floor(i / cols);
@@ -28,8 +28,8 @@ function ElectrodeFigure() {
                   cx={c * (size + gap) + size / 2}
                   cy={r * (size + gap) + size / 2}
                   r={size * 0.72}
-                  fill="#65BFFF"
-                  opacity="0.22"
+                  fill="#2563EB"
+                  opacity="0.16"
                   className="array-figure__halo"
                   style={{ animationDelay: `${-((c * 0.16 + r * 0.22) % 2).toFixed(2)}s` }}
                 />
@@ -38,9 +38,9 @@ function ElectrodeFigure() {
                 cx={c * (size + gap) + size / 2}
                 cy={r * (size + gap) + size / 2}
                 r={size / 2}
-                fill={on ? '#65BFFF' : '#1a2838'}
-                stroke={on ? '#BFE6FF' : '#C7D0D8'}
-                strokeOpacity={on ? 0.85 : 0.26}
+                fill={on ? '#2563EB' : '#dbe4ef'}
+                stroke={on ? '#1d4ed8' : '#8fa2b8'}
+                strokeOpacity={on ? 0.85 : 0.32}
                 strokeWidth="1"
               />
             </g>
@@ -59,43 +59,43 @@ function PlacementFigure() {
       <svg viewBox="0 0 560 176" role="presentation">
         <defs>
           <radialGradient id="placement-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#65BFFF" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#65BFFF" stopOpacity="0" />
+            <stop offset="0%" stopColor="#2563EB" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#2563EB" stopOpacity="0" />
           </radialGradient>
         </defs>
 
         {/* incoming light */}
-        <g fill="none" stroke="#65BFFF" strokeOpacity="0.36" strokeWidth="1" strokeDasharray="2 6" className="placement-figure__rays">
+        <g fill="none" stroke="#2563EB" strokeOpacity="0.34" strokeWidth="1" strokeDasharray="2 6" className="placement-figure__rays">
           <path d="M16 60 L94 82" />
           <path d="M16 94 L90 94" />
           <path d="M16 128 L94 106" />
         </g>
 
         {/* globe */}
-        <circle cx="170" cy="94" r="64" fill="rgba(96,127,152,0.07)" stroke="#607F98" strokeOpacity="0.62" strokeWidth="1.3" />
+        <circle cx="170" cy="94" r="64" fill="rgba(37,99,235,0.035)" stroke="#5f7189" strokeOpacity="0.62" strokeWidth="1.3" />
         {/* cornea */}
-        <path d="M114 66 C 88 74, 88 114, 114 122" fill="rgba(101,191,255,0.07)" stroke="#C7D0D8" strokeOpacity="0.5" strokeWidth="1.3" />
+        <path d="M114 66 C 88 74, 88 114, 114 122" fill="rgba(37,99,235,0.06)" stroke="#0f1c2e" strokeOpacity="0.38" strokeWidth="1.3" />
         {/* lens */}
-        <ellipse cx="122" cy="94" rx="11" ry="27" fill="rgba(101,191,255,0.12)" stroke="#C7D0D8" strokeOpacity="0.5" strokeWidth="1.2" />
+        <ellipse cx="122" cy="94" rx="11" ry="27" fill="rgba(37,99,235,0.09)" stroke="#0f1c2e" strokeOpacity="0.4" strokeWidth="1.2" />
         {/* inner retinal surface */}
-        <path d="M198 46.5 A 54 54 0 0 1 198 141.5" fill="none" stroke="#65BFFF" strokeOpacity="0.62" strokeWidth="2.2" strokeLinecap="round" />
+        <path d="M198 46.5 A 54 54 0 0 1 198 141.5" fill="none" stroke="#0d9488" strokeOpacity="0.72" strokeWidth="2.2" strokeLinecap="round" />
         <circle cx="212" cy="94" r="34" fill="url(#placement-glow)" />
         {/* optic nerve */}
-        <path d="M226 112 C 254 120, 274 130, 310 136" fill="none" stroke="#607F98" strokeOpacity="0.72" strokeWidth="6.5" strokeLinecap="round" />
-        <path d="M226 112 C 254 120, 274 130, 310 136" fill="none" stroke="#C7D0D8" strokeOpacity="0.35" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M226 112 C 254 120, 274 130, 310 136" fill="none" stroke="#5f7189" strokeOpacity="0.68" strokeWidth="6.5" strokeLinecap="round" />
+        <path d="M226 112 C 254 120, 274 130, 310 136" fill="none" stroke="#f7f9fc" strokeOpacity="0.5" strokeWidth="1.2" strokeLinecap="round" />
 
         {/* electrode array resting on the retinal surface */}
         <g transform="rotate(8 207 94)">
-          <rect x="202" y="76" width="9" height="36" rx="3" fill="#0B111A" stroke="#65BFFF" strokeWidth="1.4" />
+          <rect x="202" y="76" width="9" height="36" rx="3" fill="#0f1c2e" stroke="#2563EB" strokeWidth="1.4" />
           {Array.from({ length: 6 }, (_, i) => (
-            <circle key={i} cx="206.5" cy={80.5 + i * 5.5} r="1.5" fill="#8FD3FF" />
+            <circle key={i} cx="206.5" cy={80.5 + i * 5.5} r="1.5" fill="#93c5fd" />
           ))}
         </g>
         {/* retinal tack fixation */}
-        <path d="M212 94 L 218 94" stroke="#F4F7FA" strokeOpacity="0.85" strokeWidth="2" strokeLinecap="round" />
+        <path d="M212 94 L 218 94" stroke="#0f1c2e" strokeOpacity="0.85" strokeWidth="2" strokeLinecap="round" />
 
         {/* leaders */}
-        <g fill="none" stroke="#C7D0D8" strokeOpacity="0.32" strokeWidth="1" className="placement-figure__leaders">
+        <g fill="none" stroke="#5f7189" strokeOpacity="0.4" strokeWidth="1" className="placement-figure__leaders">
           <path d="M96 70 L 58 34 L 18 34" />
           <path d="M201 57 L 250 34 L 328 34" />
           <path d="M214 87 L 264 76 L 328 76" />
@@ -103,11 +103,11 @@ function PlacementFigure() {
         </g>
 
         {/* labels */}
-        <g fontFamily='"IBM Plex Mono", monospace' fontSize="10" letterSpacing="1.6" fill="#9fb2c4" className="placement-figure__labels">
+        <g fontFamily='"IBM Plex Mono", monospace' fontSize="10" letterSpacing="1.6" fill="#5f7189" className="placement-figure__labels">
           <text x="18" y="27">CORNEA &amp; LENS</text>
           <text x="334" y="37">RETINA</text>
-          <text x="334" y="80" fill="#BFE6FF">ELECTRODE ARRAY</text>
-          <text x="334" y="93" fontSize="8.2" fill="#7c8fa1">60 ELECTRODES · 6 × 10 GRID</text>
+          <text x="334" y="80" fill="#1d4ed8">ELECTRODE ARRAY</text>
+          <text x="334" y="93" fontSize="8.2" fill="#7a8ca3">60 ELECTRODES · 6 × 10 GRID</text>
           <text x="334" y="153">OPTIC NERVE → BRAIN</text>
         </g>
       </svg>
@@ -141,7 +141,7 @@ export function Specifications() {
       <div className="specs__bg" aria-hidden="true" />
       <div className="specs__inner container">
         <header className="specs__header">
-          <motion.div {...reveal(0)}>
+          <motion.div className="specs__header-copy" {...reveal(0)}>
             <div className="section-kicker">
               <span className="section-kicker__line" />
               <span className="mono-label">SPECIFICATIONS</span>
@@ -149,11 +149,17 @@ export function Specifications() {
             <h2 id="specs-heading" className="specs__title">
               The system, <span>by design.</span>
             </h2>
+            <p className="specs__lead">
+              Publicly documented characteristics of the Argus II Retinal Prosthesis System,
+              gathered as an educational reference.
+            </p>
           </motion.div>
-          <motion.p className="specs__lead" {...reveal(0.08)}>
-            Publicly documented characteristics of the Argus II Retinal Prosthesis System,
-            gathered as an educational reference.
-          </motion.p>
+          <div className="specs__model" aria-hidden="true">
+            <span className="specs__model-tag">
+              <span className="specs__model-dot" />
+              <span className="mono-label">ARGUS II · SYSTEM OVERVIEW</span>
+            </span>
+          </div>
         </header>
 
         <div className="specs__grid">

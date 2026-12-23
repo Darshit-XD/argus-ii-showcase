@@ -204,14 +204,14 @@ export function RetinalImplant() {
           <cylinderGeometry args={[0.049, 0.05, 0.022, 20]} />
         </instancedMesh>
 
-        {/* 60 additive glow discs */}
+        {/* 60 soft glow discs — normal blending so they read on the light backdrop */}
         <instancedMesh ref={glowRef} args={[undefined, undefined, COUNT]} frustumCulled={false}>
           <circleGeometry args={[0.1, 20]} />
           <meshBasicMaterial
             color="#ffffff"
             transparent
             opacity={0.85}
-            blending={THREE.AdditiveBlending}
+            blending={THREE.NormalBlending}
             depthWrite={false}
             toneMapped={false}
           />

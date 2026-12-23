@@ -72,12 +72,12 @@ function makeTempleLabelTexture() {
   canvas.height = 96;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 512, 96);
-  ctx.fillStyle = 'rgba(199, 208, 216, 0.72)';
+  ctx.fillStyle = 'rgba(230, 238, 246, 0.78)';
   ctx.font = '500 38px "IBM Plex Mono", monospace';
   if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '10px';
   ctx.textBaseline = 'middle';
   ctx.fillText('ARGUS II', 14, 52);
-  ctx.fillStyle = 'rgba(101, 191, 255, 0.8)';
+  ctx.fillStyle = 'rgba(125, 190, 255, 0.9)';
   ctx.fillRect(280, 45, 110, 3);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -323,7 +323,7 @@ export function ArgusGlasses() {
         {/* subtle top seam of the housing */}
         <mesh position={[0, 0.162, -0.02]}>
           <boxGeometry args={[0.3, 0.012, 0.05]} />
-          <meshStandardMaterial color="#71828f" metalness={1} roughness={0.28} />
+          <meshStandardMaterial color="#8ea2b8" metalness={1} roughness={0.28} />
         </mesh>
 
         {/* Microphone pinhole */}

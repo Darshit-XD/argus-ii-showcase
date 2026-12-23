@@ -73,9 +73,14 @@ export interface PoseSpec {
   fillMobile: number;
   /** horizontal shift of the optical axis as a fraction of visible width */
   shiftDesktop?: number;
+  /** horizontal shift applied in compact layouts (used by DOM-measured model slots) */
+  shiftMobile?: number;
   /** vertical shift as a fraction of visible height (positive lifts the subject) */
   liftDesktop?: number;
   liftMobile?: number;
+  /** compact landscape-phone overrides (wide, short viewports) */
+  landscapeFill?: number;
+  landscapeLift?: number;
 }
 
 export interface BuiltPose {
@@ -87,9 +92,22 @@ export interface BuiltPose {
 const tmpOffset = new THREE.Vector3();
 
 export function buildPose(spec: PoseSpec, aspect: number, compact: boolean): BuiltPose {
-  const fill = compact ? spec.fillMobile : spec.fillDesktop;
-  const shiftFrac = compact ? 0 : (spec.shiftDesktop ?? 0);
-  const liftFrac = compact ? (spec.liftMobile ?? 0.07) : (spec.liftDesktop ?? 0);
+  // Portrait-shaped compact poses fill the screen width, which overwhelms a
+  // short landscape phone. Ease them back on wide compact viewports, except
+  // for DOM-measured model slots (marked with shiftMobile) that frame themselves.
+  const wideCompact = compact && spec.shiftMobile === undefined;
+  const landscapePhone = wideCompact && aspect >= 1.7;
+  const hasLandscapeFrame = landscapePhone && spec.landscapeFill !== undefined;
+  const aspectFit = wideCompact && !hasLandscapeFrame
+    ? Math.min(1, Math.pow(clamp(0.75 / aspect, 0.3, 1.25), 0.35))
+    : 1;
+  const fill = compact
+    ? (hasLandscapeFrame ? spec.landscapeFill! : spec.fillMobile * aspectFit)
+    : spec.fillDesktop;
+  const shiftFrac = compact ? (spec.shiftMobile ?? 0) : (spec.shiftDesktop ?? 0);
+  const liftFrac = compact
+    ? (hasLandscapeFrame && spec.landscapeLift !== undefined ? spec.landscapeLift : (spec.liftMobile ?? 0.07))
+    : (spec.liftDesktop ?? 0);
 
   const desiredWidth = spec.objectWidth / fill;
   const distance = desiredWidth / (2 * TAN_HALF_FOV * aspect);
@@ -120,8 +138,20 @@ export interface PoseBook {
   hero: PoseSpec;
   tech: PoseSpec[];
   exploded: PoseSpec;
+  how: PoseSpec;
+  specs: PoseSpec;
   details: PoseSpec[];
   final: PoseSpec;
+}
+
+/** Screen-space framing override measured from a DOM slot (for the live 3D model plates). */
+export interface CameraFrame {
+  /** desired horizontal offset of the subject from screen centre, as a fraction of visible width */
+  shift: number;
+  /** desired upward offset of the subject from screen centre, as a fraction of visible height */
+  lift: number;
+  /** fraction of the visible width the framing objectWidth should span */
+  fill: number;
 }
 
 export function buildPoseBook(compact: boolean): PoseBook {
@@ -133,7 +163,7 @@ export function buildPoseBook(compact: boolean): PoseBook {
     el: 0.07,
     objectWidth: compact ? 5.5 : 5.75,
     fillDesktop: 0.67,
-    fillMobile: 0.86,
+    fillMobile: 0.72,
     shiftDesktop: 0,
     liftDesktop: 0.005,
     liftMobile: 0.026,
@@ -280,36 +310,66 @@ export function buildPoseBook(compact: boolean): PoseBook {
       az: 0.43,
       el: 0.15,
       objectWidth: compact ? 2.5 : 2.35,
-      fillDesktop: 0.46,
-      fillMobile: 0.92,
-      shiftDesktop: 0.145,
+      fillDesktop: 0.36,
+      fillMobile: 0.82,
+      shiftDesktop: 0.2,
       liftMobile: 0.07,
     },
     {
       target: compact ? [1.7, 0.3, -0.45] : [2.3, 0.36, -0.52],
-      az: 0.8,
-      el: 0.0,
+      az: 0.68,
+      el: 0.02,
       objectWidth: compact ? 3.1 : 2.8,
-      fillDesktop: 0.465,
-      fillMobile: 0.9,
-      shiftDesktop: 0.145,
+      fillDesktop: 0.3,
+      fillMobile: 0.8,
+      shiftDesktop: 0.235,
+      liftDesktop: 0.06,
       liftMobile: 0.065,
     },
   ];
+
+  // The glasses stay on stage through the How It Works and Specifications
+  // chapters. Their exact on-screen slot is measured from the DOM each frame,
+  // so these specs only define the camera angle and fallback framing.
+  const how: PoseSpec = {
+    target: [0, 0.06, 0],
+    az: 0.07,
+    el: 0.07,
+    objectWidth: compact ? 5.5 : 5.75,
+    fillDesktop: 0.4,
+    fillMobile: 0.8,
+    shiftDesktop: 0.12,
+    liftDesktop: 0.1,
+    liftMobile: 0.04,
+  };
+
+  const specs: PoseSpec = {
+    target: [0, 0.06, 0],
+    az: 0.05,
+    el: 0.065,
+    objectWidth: compact ? 5.5 : 5.75,
+    fillDesktop: 0.34,
+    fillMobile: 0.8,
+    shiftDesktop: 0.11,
+    liftDesktop: 0.12,
+    liftMobile: 0.04,
+  };
 
   const final: PoseSpec = {
     target: [0, 0.05, 0],
     az: -0.27,
     el: -0.035,
     objectWidth: compact ? 5.5 : 5.75,
-    fillDesktop: 0.68,
+    fillDesktop: 0.6,
     fillMobile: 0.96,
     shiftDesktop: 0,
-    liftDesktop: 0.16,
+    liftDesktop: 0.2,
     liftMobile: 0.085,
+    landscapeFill: 0.44,
+    landscapeLift: 0.16,
   };
 
-  return { hero, tech: [overview, cameraPose, vpuPose, telemetryPose, arrayPose], exploded, details, final };
+  return { hero, tech: [overview, cameraPose, vpuPose, telemetryPose, arrayPose], exploded, how, specs, details, final };
 }
 
 /* ------------------------------------------------------------------ */
@@ -355,6 +415,8 @@ export function solveCamera(
     time: number;
     idleOrbit: boolean;
     reducedMotion: boolean;
+    /** live framing override for the DOM-measured model plates (how / specs) */
+    frame?: CameraFrame;
   },
   out: CameraSolution,
 ): CameraSolution {
@@ -424,7 +486,27 @@ export function solveCamera(
     return out;
   }
 
-  // how / specs: canvas is paused and covered; keep last meaningful pose
+  if (zone === 'how' || zone === 'specs') {
+    const base = zone === 'how' ? book.how : book.specs;
+    const frame = state.frame;
+    const spec: PoseSpec = frame
+      ? {
+          ...base,
+          fillDesktop: frame.fill,
+          fillMobile: frame.fill,
+          shiftDesktop: frame.shift,
+          shiftMobile: frame.shift,
+          liftDesktop: frame.lift,
+          liftMobile: frame.lift,
+        }
+      : base;
+    const pose = buildPose(spec, aspect, compact);
+    out.pos.copy(pose.pos);
+    out.target.copy(pose.target);
+    return out;
+  }
+
+  // fallback: keep the closing composition
   const fin = buildPose(book.final, aspect, compact);
   out.pos.copy(fin.pos);
   out.target.copy(fin.target);

@@ -5,6 +5,7 @@ import { ScrollTrigger, scrollToTarget } from '../lib/smoothScroll';
 interface Step {
   num: string;
   tag: string;
+  short: string;
   title: string;
   copy: string;
   note: string;
@@ -14,6 +15,7 @@ const STEPS: Step[] = [
   {
     num: '01',
     tag: 'IMAGE CAPTURE',
+    short: 'CAPTURE',
     title: 'A scene is captured.',
     copy:
       'A miniature video camera mounted at the bridge of the glasses captures the scene in front of the wearer. The captured image is sampled as a grid of brightness values — the raw material for everything that follows.',
@@ -22,6 +24,7 @@ const STEPS: Step[] = [
   {
     num: '02',
     tag: 'IMAGE PROCESSING',
+    short: 'PROCESS',
     title: 'The scene becomes a pattern.',
     copy:
       'The video processing unit, worn on the body, receives the camera signal and translates the captured image into stimulation instructions — deciding which electrodes should be active, and how strongly.',
@@ -30,6 +33,7 @@ const STEPS: Step[] = [
   {
     num: '03',
     tag: 'SIGNAL TRANSMISSION',
+    short: 'TELEMETRY',
     title: 'Instructions cross the skin, wirelessly.',
     copy:
       'Stimulation instructions travel from the external transmitter to the implanted receiver coil via wireless telemetry. No wire crosses the skin to carry the signal; the receiver and electronics route the pattern onward.',
@@ -38,6 +42,7 @@ const STEPS: Step[] = [
   {
     num: '04',
     tag: 'RETINAL STIMULATION',
+    short: 'STIMULATE',
     title: 'Patterned pulses reach the retina.',
     copy:
       'A 6 × 10 array of 60 electrodes rests on the retinal surface, secured with a retinal tack. Patterned electrical pulses from the array stimulate surviving retinal cells.',
@@ -46,10 +51,20 @@ const STEPS: Step[] = [
   {
     num: '05',
     tag: 'VISUAL PERCEPTION',
+    short: 'PERCEIVE',
     title: 'The brain sees light.',
     copy:
       'The stimulated retinal cells send signals along the optic nerve to the brain, which interprets them as spots of light — phosphenes — forming a patterned visual perception.',
     note: 'Optic nerve → brain → patterned perception',
+  },
+  {
+    num: '06',
+    tag: 'BEFORE & WITH ARGUS II',
+    short: 'COMPARE',
+    title: 'From a narrow tunnel to points of light.',
+    copy:
+      'Retinitis pigmentosa gradually degrades the light-sensing photoreceptors. Before Argus II, awareness of a scene is often reduced to a constricted, blurred tunnel. With the system, the camera and electrode array bypass those lost cells to stimulate the retina directly, producing a coarse pattern of light spots called phosphenes.',
+    note: 'RP-affected vision → phosphenes · illustrative comparison',
   },
 ];
 
@@ -112,8 +127,8 @@ export function HowItWorks() {
               </h2>
             </div>
             <p className="how__lead">
-              Five stages turn the visual world into patterned electrical stimulation — and the
-              brain does the rest.
+              Six stages turn light into patterned stimulation — plus an illustrative look at
+              RP-affected vision before and with Argus II.
             </p>
           </header>
 
@@ -138,6 +153,12 @@ export function HowItWorks() {
             </div>
 
             <div className="how__stage">
+              <div className="how__model" aria-hidden="true">
+                <span className="how__model-tag">
+                  <span className="how__model-dot" />
+                  <span className="mono-label">ARGUS II · EPIRETINAL PROSTHESIS</span>
+                </span>
+              </div>
               <div className="how__frame">
                 <div className="how__visuals">
                   {STEPS.map((step, i) => (
@@ -149,7 +170,7 @@ export function HowItWorks() {
                 <div className="how__frame-meta">
                   <span className="mono-label">ARGUS II · SYSTEM FLOW</span>
                   <span className="how__frame-count">
-                    <span>{STEPS[active].num}</span> / 05
+                    <span>{STEPS[active].num}</span> / {String(STEPS.length).padStart(2, '0')}
                   </span>
                 </div>
               </div>
@@ -171,6 +192,9 @@ export function HowItWorks() {
                 </span>
                 <span className="how-tab__num">{step.num}</span>
                 <span className="how-tab__label">{step.tag}</span>
+                <span className="how-tab__label how-tab__label--short" aria-hidden="true">
+                  {step.short}
+                </span>
               </button>
             ))}
           </nav>

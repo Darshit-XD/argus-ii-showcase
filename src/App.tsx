@@ -9,6 +9,7 @@ import { HowItWorks } from './components/HowItWorks';
 import { Specifications } from './components/Specifications';
 import { DetailsSection } from './components/DetailsSection';
 import { FinalSection } from './components/FinalSection';
+import { SiteAurora } from './components/SiteAurora';
 import { SceneCanvas } from './three/Scene';
 import { useOrbitInput } from './hooks/useOrbitInput';
 import { useSceneZone } from './hooks/useSceneZone';
@@ -73,7 +74,9 @@ export default function App() {
     window.setTimeout(() => ScrollTrigger.refresh(), 700);
   }, []);
 
-  const canvasActive = zone === 'hero' || zone === 'tech' || zone === 'exploded' || zone === 'details';
+  // The WebGL scene stays live through every chapter, including How It Works
+  // and Specifications, where the glasses sit on their own translucent stage.
+  const canvasActive = true;
 
   return (
     <>
@@ -85,6 +88,8 @@ export default function App() {
       </div>
 
       <HeroWordmark ready={ready} />
+
+      <SiteAurora />
 
       <SceneCanvas active={canvasActive} />
 

@@ -41,7 +41,7 @@ export function ProcessingUnit() {
       {/* Satin inset face */}
       <RoundedBox args={[0.94, 1.56, 0.05]} radius={0.12} smoothness={6} position={[0, 0, 0.145]}>
         <meshPhysicalMaterial
-          color="#1e2a3a"
+          color="#22364d"
           metalness={0.82}
           roughness={0.4}
           clearcoat={0.3}
@@ -75,10 +75,10 @@ export function ProcessingUnit() {
           <circleGeometry args={[0.09, 28]} />
           <meshBasicMaterial
             ref={ledHalo}
-            color="#65bfff"
+            color="#3b82f6"
             transparent
             opacity={0.25}
-            blending={THREE.AdditiveBlending}
+            blending={THREE.NormalBlending}
             depthWrite={false}
             toneMapped={false}
           />
@@ -92,7 +92,7 @@ export function ProcessingUnit() {
         </mesh>
         <mesh position={[0, 0, -0.008]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.092, 0.092, 0.03, 36]} />
-          <meshPhysicalMaterial color="#141d2a" metalness={0.7} roughness={0.34} clearcoat={0.4} />
+          <meshPhysicalMaterial color="#1a2839" metalness={0.7} roughness={0.34} clearcoat={0.4} />
         </mesh>
         <mesh position={[0, 0, 0.012]} material={materials.blueAccent}>
           <circleGeometry args={[0.018, 20]} />

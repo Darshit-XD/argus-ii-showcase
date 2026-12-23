@@ -12,6 +12,7 @@ import {
   getLayout,
   solveCamera,
   techWeights,
+  type CameraFrame,
   type CameraSolution,
   type PoseBook,
 } from './camera';
@@ -26,33 +27,35 @@ import { makeGlowTexture, materials } from './geometry';
 /* ------------------------------------------------------------------ */
 
 function StudioLighting() {
+  // A bright, paper-white studio: luminous reflections keep the graphite
+  // hardware crisp and readable against the light editorial backdrop.
   return (
     <>
-      <ambientLight intensity={0.52} color="#b7cde2" />
-      <directionalLight position={[4.5, 6, 7]} intensity={2.8} color="#f5f9ff" />
-      <directionalLight position={[-6, 2.5, 4]} intensity={1.5} color="#9cc6ee" />
-      <directionalLight position={[1, -4, -5]} intensity={1.8} color="#5d8dba" />
-      <pointLight position={[-2.5, 1.8, 3]} intensity={21} distance={11} decay={2} color="#65bfff" />
-      <pointLight position={[4, 2.5, 2.5]} intensity={14} distance={9} decay={2} color="#eef6ff" />
+      <ambientLight intensity={0.64} color="#eef4fb" />
+      <directionalLight position={[4.5, 6, 7]} intensity={2.5} color="#ffffff" />
+      <directionalLight position={[-6, 2.5, 4]} intensity={1.3} color="#cfe4ff" />
+      <directionalLight position={[1, -4, -5]} intensity={1.15} color="#9fc0e6" />
+      <pointLight position={[-2.5, 1.8, 3]} intensity={14} distance={11} decay={2} color="#3b82f6" />
+      <pointLight position={[4, 2.5, 2.5]} intensity={10} distance={9} decay={2} color="#ffffff" />
 
-      <Environment resolution={512} frames={1} environmentIntensity={1.18}>
-        <color attach="background" args={['#0c1826']} />
+      <Environment resolution={512} frames={1} environmentIntensity={1.06}>
+        <color attach="background" args={['#dde8f4']} />
         {/* large overhead softbox */}
-        <Lightformer form="rect" intensity={11} color="#eaf3ff" position={[0, 5.5, 3]} scale={[11, 2.2, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={5.5} color="#ffffff" position={[0, 5.5, 3]} scale={[11, 2.2, 1]} target={[0, 0, 0]} />
         {/* long vertical strip on the left for crisp rim highlights */}
-        <Lightformer form="rect" intensity={12} color="#a6c9ea" position={[-7, 1.5, 2]} scale={[1.6, 9, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={6} color="#cfe3f8" position={[-7, 1.5, 2]} scale={[1.6, 9, 1]} target={[0, 0, 0]} />
         {/* cool key from camera right */}
-        <Lightformer form="rect" intensity={14} color="#ffffff" position={[5.5, 2, 4]} scale={[2.6, 1.2, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={6.5} color="#ffffff" position={[5.5, 2, 4]} scale={[2.6, 1.2, 1]} target={[0, 0, 0]} />
         {/* narrow bright strip – creates the long specular line across the lenses */}
-        <Lightformer form="rect" intensity={18} color="#d7ecff" position={[-2.5, 3.6, 5]} scale={[0.5, 5.5, 1]} target={[0, 0, 0]} rotation={[0, 0, 0.5]} />
+        <Lightformer form="rect" intensity={9} color="#f2f9ff" position={[-2.5, 3.6, 5]} scale={[0.5, 5.5, 1]} target={[0, 0, 0]} rotation={[0, 0, 0.5]} />
         {/* electric blue accent underneath */}
-        <Lightformer form="ring" intensity={6.5} color="#65bfff" position={[0, -3.5, 2]} scale={4.2} target={[0, 0, 0]} />
+        <Lightformer form="ring" intensity={3.6} color="#60a5fa" position={[0, -3.5, 2]} scale={4.2} target={[0, 0, 0]} />
         {/* warm-neutral kicker from behind right */}
-        <Lightformer form="circle" intensity={7.5} color="#c9d6e4" position={[5, 1.5, -4]} scale={2.2} target={[0, 0, 0]} />
-        {/* deep blue fill at the rear */}
-        <Lightformer form="rect" intensity={5} color="#3577b0" position={[0, 0.5, -7]} scale={[12, 6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="circle" intensity={4} color="#dbe7f5" position={[5, 1.5, -4]} scale={2.2} target={[0, 0, 0]} />
+        {/* soft blue fill at the rear */}
+        <Lightformer form="rect" intensity={2.4} color="#8fb4dc" position={[0, 0.5, -7]} scale={[12, 6, 1]} target={[0, 0, 0]} />
         {/* small bright dot for eye-light / lens reflections */}
-        <Lightformer form="circle" intensity={24} color="#ffffff" position={[-1.1, 1.1, 6]} scale={0.5} target={[0, 0, 0]} />
+        <Lightformer form="circle" intensity={12} color="#ffffff" position={[-1.1, 1.1, 6]} scale={0.5} target={[0, 0, 0]} />
       </Environment>
     </>
   );
@@ -104,6 +107,27 @@ function SceneRig() {
     }
 
     const idleOrbit = orbit.lastInteraction === 0;
+
+    // How It Works / Specifications carry the glasses in dedicated DOM slots;
+    // measure the active slot so the model stays centred and sized to it at
+    // every breakpoint.
+    let frame: CameraFrame | undefined;
+    if (scene.zone === 'how' || scene.zone === 'specs') {
+      const slot = document.querySelector<HTMLElement>(
+        scene.zone === 'how' ? '.how__model' : '.specs__model',
+      );
+      if (slot) {
+        const r = slot.getBoundingClientRect();
+        if (r.width > 60 && r.height > 40 && r.bottom > 0 && r.top < size.height) {
+          const shift = (r.left + r.width / 2) / size.width - 0.5;
+          const lift = 0.5 - (r.top + r.height / 2) / size.height;
+          // The rendered glasses are ~0.93x the framing width and ~2.45:1 wide.
+          const pxWidth = Math.min(r.width * 0.95, r.height * 2.45 * 0.93);
+          frame = { shift, lift, fill: clamp(pxWidth / size.width / 0.93, 0.2, 0.98) };
+        }
+      }
+    }
+
     solveCamera(
       scene.zone,
       book,
@@ -122,6 +146,7 @@ function SceneRig() {
         time: state.clock.elapsedTime,
         idleOrbit,
         reducedMotion: scene.reducedMotion,
+        frame,
       },
       solution,
     );
@@ -210,7 +235,7 @@ function ModelAssembly() {
   const cableMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: '#18222f',
+        color: '#2f3f53',
         metalness: 0.15,
         roughness: 0.46,
         envMapIntensity: 0.8,
@@ -298,11 +323,18 @@ function ModelAssembly() {
       tm.visible = false;
       cableOpacity = vk;
     } else if (zone === 'how' || zone === 'specs') {
-      // ---- opaque sections: the canvas is paused underneath ----
-      r.position.set(0, 0.05, 0);
-      r.rotation.set(0.02, 0.018, 0);
+      // ---- light editorial chapters: the glasses stay on a floating 3D plate ----
+      r.position.set(0, 0.05 + Math.sin(idle * 0.8) * 0.03, 0);
+      r.rotation.set(
+        0.028 + py * 0.03 + Math.sin(idle * 0.4) * 0.008,
+        0.24 + px * 0.05 + Math.sin(idle * 0.3) * 0.024,
+        0.004 + Math.sin(idle * 0.46) * 0.008,
+      );
       r.scale.setScalar(1);
       g.visible = true;
+      g.position.set(0, 0, 0);
+      g.rotation.set(0, 0, 0);
+      g.scale.setScalar(1);
       v.visible = false;
       im.visible = false;
       tm.visible = false;
@@ -541,6 +573,8 @@ function GlowLayer() {
     } else if (zone === 'details') {
       const f = clamp(scene.details * 4 - 0.5, 0, 3);
       camW = bell(f, 2, 0.5) * 0.6 + bell(f, 3, 0.46) * 0.24;
+    } else if (zone === 'how' || zone === 'specs') {
+      camW = 0.3;
     }
     if (scene.reducedMotion) {
       camW *= 0.85;
@@ -591,10 +625,11 @@ function GlowLayer() {
   const makeMat = () =>
     new THREE.SpriteMaterial({
       map: glowTex,
-      color: '#7cc6ff',
+      color: '#bfdfff',
       transparent: true,
       opacity: 0,
-      blending: THREE.AdditiveBlending,
+      // Normal blending keeps the halo visible on the light paper backdrop.
+      blending: THREE.NormalBlending,
       depthWrite: false,
       depthTest: false,
       toneMapped: false,
@@ -638,10 +673,10 @@ function WirelessLink() {
   const arcMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
-        color: '#65bfff',
+        color: '#2563eb',
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
         depthWrite: false,
         depthTest: false,
         toneMapped: false,
@@ -652,10 +687,10 @@ function WirelessLink() {
     () =>
       new THREE.SpriteMaterial({
         map: glowTex,
-        color: '#d6efff',
+        color: '#ffffff',
         transparent: true,
         opacity: 0,
-        blending: THREE.AdditiveBlending,
+        blending: THREE.NormalBlending,
         depthWrite: false,
         depthTest: false,
         toneMapped: false,
@@ -778,7 +813,7 @@ export function SceneCanvas({ active }: { active: boolean }) {
         resize={{ scroll: false, debounce: { scroll: 50, resize: 80 } }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.22;
+          gl.toneMappingExposure = 1.12;
         }}
       >
         <StudioLighting />
