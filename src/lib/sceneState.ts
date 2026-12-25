@@ -39,6 +39,19 @@ export const orbit = {
   reset: false,
 };
 
+/**
+ * Closing 360° overview: offsets applied on top of the final glasses framing.
+ * `azimuth` accumulates the idle turntable spin as well as cursor drags, so
+ * grabbing the model never makes it jump.
+ */
+export const overviewOrbit = {
+  azimuth: 0,
+  elevation: 0,
+  dragging: false,
+  lastInteraction: 0,
+  reset: false,
+};
+
 export function clamp(value: number, min = 0, max = 1) {
   return Math.min(max, Math.max(min, value));
 }

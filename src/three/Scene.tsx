@@ -4,7 +4,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import { anchors } from '../lib/sceneAnchors';
 import { viewBridge } from '../lib/sceneBridge';
-import { bell, clamp, damp, lerp, orbit, scene, smoothstep, smootherstep, type Zone } from '../lib/sceneState';
+import { bell, clamp, damp, lerp, orbit, overviewOrbit, scene, smoothstep, smootherstep, type Zone } from '../lib/sceneState';
 import {
   arcEdgeFade,
   arcPulseStrength,
@@ -113,6 +113,21 @@ function SceneRig() {
       orbit.reset = false;
     }
 
+    // Closing 360° overview: reset on entry, then turn slowly like a turntable
+    // until the visitor grabs it (the yaw is accumulated so there is no jump).
+    if (scene.zone === 'details' && scene.finalEnter >= 0.995) {
+      if (overviewOrbit.reset) {
+        overviewOrbit.azimuth = 0;
+        overviewOrbit.elevation = 0;
+        overviewOrbit.dragging = false;
+        overviewOrbit.lastInteraction = 0;
+        overviewOrbit.reset = false;
+      }
+      if (!scene.reducedMotion && overviewOrbit.lastInteraction === 0 && !overviewOrbit.dragging) {
+        overviewOrbit.azimuth += dt * 0.15;
+      }
+    }
+
     const idleOrbit = orbit.lastInteraction === 0;
 
     // How It Works / Specifications carry the glasses in dedicated DOM slots;
@@ -150,6 +165,8 @@ function SceneRig() {
         orbitAz: orbit.azimuth,
         orbitEl: orbit.elevation,
         orbitRadiusScale: orbit.radiusScale,
+        overviewAz: overviewOrbit.azimuth,
+        overviewEl: overviewOrbit.elevation,
         time: state.clock.elapsedTime,
         idleOrbit,
         reducedMotion: scene.reducedMotion,

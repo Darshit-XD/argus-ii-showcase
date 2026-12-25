@@ -2893,9 +2893,106 @@ html.is-orbiting .exploded__sticky {
     linear-gradient(180deg, rgba(247, 249, 252, 0.42) 0%, rgba(247, 249, 252, 0.14) 10%, transparent 22%, transparent 56%, rgba(247, 249, 252, 0.4) 70%, rgba(247, 249, 252, 0.94) 100%);
 }
 
+.closing__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  outline: none;
+  cursor: default;
+}
+
+.closing__sticky.is-overview-live .closing__stage {
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+html.is-orbiting .closing__stage,
+html.is-orbiting {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.closing__hint {
+  position: absolute;
+  top: clamp(74px, 10.5vh, 108px);
+  left: var(--gutter);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 40, 68, 0.12);
+  background: rgba(255, 255, 255, 0.62);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.6s var(--ease),
+    transform 0.6s var(--ease),
+    border-color 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+
+.closing__sticky.is-overview-live .closing__hint {
+  opacity: 1;
+  transform: none;
+}
+
+.closing__stage:focus-visible .closing__hint {
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+}
+
+.closing__hint svg {
+  color: var(--blue);
+}
+
+.closing__hint .mono-label {
+  font-size: 0.56rem;
+  letter-spacing: 0.2em;
+  color: var(--silver);
+  white-space: nowrap;
+}
+
+.closing__hint-dot {
+  flex: none;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(15, 38, 64, 0.34);
+}
+
+.closing__controls {
+  position: absolute;
+  top: clamp(74px, 10.5vh, 108px);
+  right: var(--gutter);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.closing__reset {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    opacity 0.6s var(--ease),
+    transform 0.6s var(--ease),
+    color 0.35s var(--ease),
+    border-color 0.35s var(--ease),
+    background-color 0.35s var(--ease);
+}
+
+.closing__sticky.is-overview-live .closing__reset {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
 .closing__content {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3778,6 +3875,52 @@ html.is-orbiting .exploded__sticky {
   .closing__footer-mid {
     display: none;
   }
+
+  /* 360° overview controls: keep both pills sharing the narrow top row */
+  .closing__hint {
+    padding: 7px 12px;
+    gap: 7px;
+  }
+
+  .closing__hint .mono-label {
+    font-size: 0.54rem;
+    letter-spacing: 0.16em;
+  }
+
+  .closing__reset {
+    padding: 10px 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .closing__hint {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .closing__hint svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .closing__hint .mono-label {
+    font-size: 0.48rem;
+    letter-spacing: 0.1em;
+  }
+
+  .closing__reset {
+    padding: 8px 11px;
+    gap: 6px;
+    font-size: 0.52rem;
+    letter-spacing: 0.1em;
+  }
+}
+
+@media (max-width: 350px) {
+  .closing__hint-dot,
+  .closing__hint-extra {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {
@@ -4183,6 +4326,35 @@ html.is-orbiting .exploded__sticky {
 
   .closing__footer .mono-label {
     font-size: 0.46rem;
+  }
+
+  /* Tuck the overview controls under the nav and drop the "360° view" tail so
+     the hint stays clear of the glasses on short landscape screens. */
+  .closing__hint {
+    top: 72px;
+    padding: 6px 11px;
+    gap: 7px;
+  }
+
+  .closing__hint .mono-label {
+    font-size: 0.48rem;
+    letter-spacing: 0.12em;
+  }
+
+  .closing__hint-dot,
+  .closing__hint-extra {
+    display: none;
+  }
+
+  .closing__controls {
+    top: 72px;
+  }
+
+  .closing__reset {
+    padding: 7px 11px;
+    gap: 6px;
+    font-size: 0.52rem;
+    letter-spacing: 0.12em;
   }
 }
 

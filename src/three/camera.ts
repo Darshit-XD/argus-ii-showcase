@@ -6,6 +6,17 @@ export const CAMERA_FOV = 32;
 const TAN_HALF_FOV = Math.tan((CAMERA_FOV * Math.PI) / 360);
 export const COMPACT_BREAKPOINT = 960;
 
+/** Pivot of the closing 360° overview: centre of the glasses at the closing pose. */
+const CLOSING_PIVOT: V3 = [0.32, 0.19, -1.59];
+const _pivot = new THREE.Vector3(...CLOSING_PIVOT);
+const _camOff = new THREE.Vector3();
+const _tgtOff = new THREE.Vector3();
+const _overviewYaw = new THREE.Quaternion();
+const _overviewTilt = new THREE.Quaternion();
+const _viewDir = new THREE.Vector3();
+const _rightAxis = new THREE.Vector3();
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
 /* ------------------------------------------------------------------ */
 /*  Responsive model layout                                            */
 /* ------------------------------------------------------------------ */
@@ -361,7 +372,9 @@ export function buildPoseBook(compact: boolean): PoseBook {
     el: -0.035,
     objectWidth: compact ? 5.5 : 5.75,
     fillDesktop: 0.6,
-    fillMobile: 0.96,
+    // Slightly tighter than the other plates so the full 360° tumble keeps
+    // its temples inside narrow portrait screens.
+    fillMobile: 0.9,
     shiftDesktop: 0,
     liftDesktop: 0.2,
     liftMobile: 0.085,
@@ -412,6 +425,9 @@ export function solveCamera(
     orbitAz: number;
     orbitEl: number;
     orbitRadiusScale: number;
+    /** closing 360° overview offsets (applied around the glasses’ centre) */
+    overviewAz: number;
+    overviewEl: number;
     time: number;
     idleOrbit: boolean;
     reducedMotion: boolean;
@@ -471,6 +487,33 @@ export function solveCamera(
   }
 
   if (zone === 'details') {
+    const fin = buildPose(book.final, aspect, compact);
+
+    if (state.finalEnter >= 0.995) {
+      // ---- closing 360° overview ------------------------------------------
+      // Rigidly rotate camera and aim point around the glasses' centre so the
+      // resting frame (azimuth/elevation = 0) is the hand-off framing exactly.
+      // Any accumulated yaw (idle turntable spin + cursor drags) swings the
+      // camera all the way around while the subject stays put on screen.
+      _camOff.copy(fin.pos).sub(_pivot);
+      _tgtOff.copy(fin.target).sub(_pivot);
+      _overviewYaw.setFromAxisAngle(WORLD_UP, state.overviewAz);
+      _camOff.applyQuaternion(_overviewYaw);
+      _tgtOff.applyQuaternion(_overviewYaw);
+      _viewDir.copy(_tgtOff).sub(_camOff).normalize();
+      _rightAxis.crossVectors(_viewDir, WORLD_UP);
+      if (_rightAxis.lengthSq() > 1e-6) {
+        _rightAxis.normalize();
+        _overviewTilt.setFromAxisAngle(_rightAxis, -state.overviewEl);
+        _camOff.applyQuaternion(_overviewTilt);
+        _tgtOff.applyQuaternion(_overviewTilt);
+      }
+      out.pos.copy(_pivot).add(_camOff);
+      out.target.copy(_pivot).add(_tgtOff);
+      out.orbit = true;
+      return out;
+    }
+
     const f = clamp(state.details * 4 - 0.5, 0, 3);
     const i = Math.min(2, Math.floor(f));
     const t = smoothstep(0, 1, f - i);
@@ -479,7 +522,6 @@ export function solveCamera(
     _t0.copy(a.pos).lerp(b.pos, t);
     _t1.copy(a.target).lerp(b.target, t);
 
-    const fin = buildPose(book.final, aspect, compact);
     const fe = smoothstep(0, 1, state.finalEnter);
     out.pos.copy(_t0).lerp(fin.pos, fe);
     out.target.copy(_t1).lerp(fin.target, fe);

@@ -36,7 +36,7 @@ npm run preview
 - Interactive exploded engineering view (drag to orbit, reset view, anchored callouts)
 - Six-stage How It Works sequence with animated diagrams, ending in an illustrative retinitis pigmentosa comparison — vision before Argus II (constricted, blurred tunnel) and with Argus II (coarse phosphene pattern)
 - Technical specifications with array and placement schematics
-- Four product-detail close-ups and a full-screen closing with historical disclaimer
+- Four product-detail close-ups and a full-screen closing with an interactive, transparent-background 360° 3D overview of the glasses (drag or use the arrow keys, reset view) and the historical disclaimer
 - Site-wide animated gradient aurora powered by the WebGL `AnimatedGradient` shader (`src/components/SiteAurora.tsx`), with soft paper veils blending one section into the next
 - Reduced-motion support and desktop / tablet / mobile / landscape layouts
 
@@ -67,6 +67,17 @@ The glasses are built entirely in code with no external assets:
 - `src/three/TelemetryModule.tsx` — external transmitter paddle (anodized housing, titanium bash ring, glossy deck, ferrite hub, copper windings, pigtail cable) and implanted receiver (polyimide carrier, silicone overmold, fixation tabs with eyelets), plus dark readable identifiers and RF telemetry arcs.
 - `src/three/energyArcs.ts` — shared arc helpers: a single GPU shader material with travelling pulses and per-geometry phase, built once and driven by uniforms so no geometry is allocated per frame. Used by both the telemetry module and the glasses-to-implant wireless link in `Scene.tsx`.
 - All zone and chapter weights are frame-rate-independently damped (`damp()` in `src/lib/sceneState.ts`), pulse sprites each own their material, and `prefers-reduced-motion` keeps arcs static (no travelling pulses or pulse sprites) with steady LEDs and glow.
+
+## Closing 360° overview
+
+The closing section doubles as a full 360° product viewer. The glasses are the same transparent WebGL model used throughout the site (the canvas has no background of its own, so the page's aurora, grid and paper scrim show straight through) sharing the closing lock-up.
+
+- `overviewOrbit` in `src/lib/sceneState.ts` stores the interactive yaw/elevation offsets. In `solveCamera` (`src/three/camera.ts`) they rigidly rotate the camera and its aim point around the glasses' centre (`CLOSING_PIVOT`) on top of the resting `final` pose, so both the model and the framing stay put on screen while it spins through a full turn.
+- Once the closing section is pinned (`scene.zone === 'details' && scene.finalEnter >= 0.995`), `src/three/Scene.tsx` turns the model on a slow idle turntable. Grabbing it records `lastInteraction` and stops the spin; **Reset view** (or the `Home` key) returns to the starting framing and resumes the turntable. Leaving the section resets the orbit, so re-entry always starts clean.
+- `src/hooks/useOrbitInput.ts` shares the pointer drag handler with the exploded engineering view: mouse drags rotate yaw and tilt elevation, touch gestures start rotating only on a horizontal swipe (`touch-action: pan-y` leaves vertical scrolling to the page), and drags that begin on buttons or cards are ignored.
+- `src/components/FinalSection.tsx` mounts an invisible `[data-overview-orbit]` drag stage over the model with a focusable `group` role (`aria-roledescription="3D viewer"`), a "Drag to rotate · 360° view" hint chip, a **Reset view** pill, and arrow-key / Shift-arrow rotation. The controls fade in only while the section is pinned.
+- Under `prefers-reduced-motion: reduce` the idle turntable and all shader motion are disabled; manual dragging, keyboard rotation and reset still work.
+- `final.fillMobile` is slightly tighter (`0.9`) than the other plates so the full 360° tumble keeps its temples inside narrow portrait screens; the hint compacts under 960px / 420px and drops the "360° view" tail on short landscape phones.
 
 ## Notes
 
