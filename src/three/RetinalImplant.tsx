@@ -3,11 +3,13 @@ import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { anchors } from '../lib/sceneAnchors';
-import { bell, scene, smoothstep } from '../lib/sceneState';
+import { bell, clamp, damp, scene, smoothstep } from '../lib/sceneState';
 import {
   makeArrayTraceTexture,
+  makeElectrodeGlowTexture,
   makeFlatRibbonGeometry,
   makeImplantLabelTexture,
+  makeRoundedOutlineGeometry,
   materials,
 } from './geometry';
 
@@ -17,62 +19,82 @@ const COUNT = COLS * ROWS;
 const STEP_X = 0.136;
 const STEP_Y = 0.145;
 
+const WINDING_RADII = Array.from({ length: 12 }, (_, i) => 0.298 + i * 0.0101);
+const WINDING_MATS = [materials.moduleCopper, materials.moduleCopperLight, materials.moduleCopperDark];
+const RIBBON_TRACES = [-0.046, -0.015, 0.016, 0.047];
+
 const dummy = new THREE.Object3D();
 const tmpColor = new THREE.Color();
 
 export function RetinalImplant() {
   const labelTex = useMemo(() => makeImplantLabelTexture(), []);
   const traceTex = useMemo(() => makeArrayTraceTexture(COLS, ROWS), []);
+  const glowTex = useMemo(() => makeElectrodeGlowTexture(), []);
+  const seamGeo = useMemo(() => makeRoundedOutlineGeometry(0.556, 0.466, 0.128, 0.009, 0.024), []);
+  const wellsRef = useRef<THREE.InstancedMesh>(null);
   const contactsRef = useRef<THREE.InstancedMesh>(null);
   const glowRef = useRef<THREE.InstancedMesh>(null);
+  const coilLed = useRef<THREE.MeshBasicMaterial>(null);
   const caseLed = useRef<THREE.MeshBasicMaterial>(null);
+  const levels = useRef(new Float32Array(COUNT));
+  const weight = useRef({ tech: 0, exploded: 0, phase: 0 });
 
   const geo = useMemo(() => {
+    // Polyimide ribbon: leaves the case bottom, sweeps down and tucks under the
+    // array's leading edge so the fan-out traces read as one continuous flex circuit.
     const ribbonPoints: [number, number, number][] = [
-      [0.23, 0.28, 0.03],
-      [0.37, 0.27, 0.045],
-      [0.48, 0.13, 0.05],
-      [0.47, -0.08, 0.05],
-      [0.34, -0.21, 0.05],
-      [0.15, -0.2, 0.05],
+      [0.15, 0.085, 0.032],
+      [0.205, 0.005, 0.04],
+      [0.17, -0.095, 0.041],
+      [0.075, -0.165, 0.041],
+      [0.115, -0.2, 0.041],
+      [0.3, -0.2, 0.039],
     ];
-    const ribbon = makeFlatRibbonGeometry(ribbonPoints, 0.062, 0.015, 44, 10);
-    const ribbonCore = makeFlatRibbonGeometry(
-      ribbonPoints.map(([x, y, z]) => [x, y, z + 0.014] as [number, number, number]),
-      0.044,
-      0.005,
-      44,
-      8,
+    const ribbon = makeFlatRibbonGeometry(ribbonPoints, 0.064, 0.0075, 56, 10);
+    const traces = RIBBON_TRACES.map((lateral) =>
+      makeFlatRibbonGeometry(
+        ribbonPoints.map(([x, y, z]) => [x, y, z + 0.0085] as [number, number, number]),
+        0.0072,
+        0.0032,
+        56,
+        6,
+        lateral,
+      ),
     );
-    return { ribbon, ribbonCore };
+    return { ribbon, traces };
   }, []);
 
   useEffect(() => {
     return () => {
       labelTex.dispose();
       traceTex.dispose();
+      glowTex.dispose();
+      seamGeo.dispose();
       geo.ribbon.dispose();
-      geo.ribbonCore.dispose();
+      geo.traces.forEach((g) => g.dispose());
     };
-  }, [labelTex, traceTex, geo]);
+  }, [labelTex, traceTex, glowTex, seamGeo, geo]);
 
   useLayoutEffect(() => {
-    if (!contactsRef.current || !glowRef.current) return;
+    if (!contactsRef.current || !glowRef.current || !wellsRef.current) return;
     let i = 0;
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const x = (c - (COLS - 1) / 2) * STEP_X;
         const y = (r - (ROWS - 1) / 2) * STEP_Y;
 
-        dummy.position.set(x, y, 0.036);
+        dummy.position.set(x, y, 0.022);
         dummy.rotation.set(Math.PI / 2, 0, 0);
         dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
+        wellsRef.current.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(x, y, 0.028);
+        dummy.updateMatrix();
         contactsRef.current.setMatrixAt(i, dummy.matrix);
 
-        dummy.position.set(x, y, 0.06);
+        dummy.position.set(x, y, 0.039);
         dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
         dummy.updateMatrix();
         glowRef.current.setMatrixAt(i, dummy.matrix);
 
@@ -81,150 +103,291 @@ export function RetinalImplant() {
         i++;
       }
     }
+    wellsRef.current.instanceMatrix.needsUpdate = true;
     contactsRef.current.instanceMatrix.needsUpdate = true;
     glowRef.current.instanceMatrix.needsUpdate = true;
     if (glowRef.current.instanceColor) glowRef.current.instanceColor.needsUpdate = true;
   }, []);
 
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const f = scene.zone === 'tech' ? scene.tech * 5 - 0.5 : 4;
-    const techWeight = scene.zone === 'tech' ? bell(f, 4, 0.62) : 0;
-    const explodeMix = scene.zone === 'exploded' ? smoothstep(0.0, 0.85, scene.explodedEnter) : 0;
-    const explodedWeight = explodeMix * 0.36;
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const st = weight.current;
+    const reduced = scene.reducedMotion;
+    if (!reduced) st.phase += dt;
+    const t = reduced ? 0 : st.phase;
 
-    if (glowRef.current) {
+    const targetTech = scene.zone === 'tech' ? bell(scene.tech * 5 - 0.5, 4, 0.62) : 0;
+    const targetExploded = scene.zone === 'exploded' ? 0.42 * smoothstep(0.45, 0.95, scene.explodedEnter) : 0;
+    st.tech = damp(st.tech, targetTech, 3.0, dt);
+    st.exploded = damp(st.exploded, targetExploded, 3.0, dt);
+
+    const glow = glowRef.current;
+    if (glow) {
+      const lv = levels.current;
+      const sweepPos = ((t * 0.16) % 1.6) - 0.3;
       let i = 0;
-      const scan = (t * 0.55) % 1;
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-          const wave = 0.5 + 0.5 * Math.sin(t * 2.8 - c * 0.72 - r * 0.34);
-          const flicker = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.47);
-          const crisp = Math.pow(wave, 5);
-          const sweep = Math.exp(-Math.pow((c / (COLS - 1) - scan) * 7, 2)) * 0.35;
-          const intensity =
-            techWeight * (0.2 + 0.9 * crisp + sweep) +
-            explodedWeight * (0.24 + 0.45 * flicker) +
-            0.06;
-          tmpColor.setRGB(
-            Math.min(1, 0.3 * intensity),
-            Math.min(1, 0.68 * intensity),
-            Math.min(1, 1.0 * intensity),
-          );
-          glowRef.current.setColorAt(i, tmpColor);
+          let target: number;
+          const swell = 0.5 + 0.5 * Math.sin(t * 1.15 - 0.32 * c - 0.18 * r + 0.7);
+          if (reduced) {
+            const radial = 0.5 + 0.5 * Math.cos((c - 4.5) * 0.42 + (r - 2.5) * 0.3);
+            target = st.tech * (0.18 + 0.3 * radial) + st.exploded * 0.24;
+          } else {
+            const wave = 0.5 + 0.5 * Math.sin(t * 2.1 - c * 0.62 - r * 0.31);
+            const crisp = wave * wave * (3 - 2 * wave);
+            const ds = ((c / (COLS - 1)) * 0.78 + (r / (ROWS - 1)) * 0.22 - sweepPos) / 0.3;
+            const sweep = Math.exp(-ds * ds) * 0.26;
+            target =
+              st.tech * (0.15 + 0.68 * crisp * crisp + 0.2 * swell + sweep) +
+              st.exploded * (0.18 + 0.26 * swell) +
+              0.02 * crisp;
+          }
+          target = clamp(target, 0, 1.05);
+          const level = damp(lv[i], target, 9, dt);
+          lv[i] = level;
+          const v = Math.min(1, level) * 0.95;
+          tmpColor.setRGB(v * (0.22 + 0.28 * v), v * (0.58 + 0.16 * v), v * (0.95 + 0.05 * v));
+          glow.setColorAt(i, tmpColor);
           i++;
         }
       }
-      if (glowRef.current.instanceColor) glowRef.current.instanceColor.needsUpdate = true;
+      if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
     }
 
+    const bias = Math.max(st.tech, st.exploded);
+    const pulse = reduced ? 0.82 : 0.76 + 0.24 * (0.5 + 0.5 * Math.sin(t * 2.0));
     if (caseLed.current) {
-      const pulse = 0.55 + 0.35 * Math.sin(t * 2.4);
-      caseLed.current.opacity = (0.45 + 0.5 * techWeight) * pulse + 0.25;
+      caseLed.current.opacity = (0.42 + 0.5 * bias) * pulse + 0.12;
+    }
+    if (coilLed.current) {
+      coilLed.current.opacity = (0.38 + 0.5 * bias) * pulse + 0.12;
     }
   });
 
   return (
     <group name="retinal-implant">
-      {/* Receiver coil with concentric windings */}
+      {/* ---- receiver coil: clear silicone overmold, ferrite core, fine copper windings ---- */}
       <group position={[-0.78, 0.26, 0.01]}>
-        <mesh material={materials.graphite}>
-          <torusGeometry args={[0.52, 0.072, 20, 72]} />
+        <mesh material={materials.moduleSilicone}>
+          <torusGeometry args={[0.465, 0.072, 22, 96]} />
         </mesh>
-        {[0.478, 0.498, 0.518, 0.538, 0.558].map((radius, idx) => (
-          <mesh key={radius} material={idx % 2 === 0 ? materials.copper : materials.gold}>
-            <torusGeometry args={[radius, 0.0125, 12, 80]} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.002]} material={materials.moduleFerrite}>
+          <cylinderGeometry args={[0.438, 0.438, 0.07, 72]} />
+        </mesh>
+        <mesh position={[0, 0, 0.024]} material={materials.moduleTitaniumDark}>
+          <torusGeometry args={[0.43, 0.016, 16, 80]} />
+        </mesh>
+        {WINDING_RADII.map((radius, idx) => (
+          <mesh key={radius} position={[0, 0, 0.033]} material={WINDING_MATS[idx % 3]}>
+            <torusGeometry args={[radius, 0.0078, 8, 72]} />
           </mesh>
         ))}
-        <mesh material={materials.titaniumDark} position={[0, 0, 0.012]}>
-          <torusGeometry args={[0.4, 0.018, 12, 64]} />
+
+        {/* inner former + gold ring */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.014]} material={materials.moduleGraphiteDeep}>
+          <cylinderGeometry args={[0.286, 0.286, 0.07, 64]} />
         </mesh>
-        {/* central magnet / alignment disc */}
-        <mesh position={[0, 0, 0.0]} rotation={[Math.PI / 2, 0, 0]} material={materials.titanium}>
-          <cylinderGeometry args={[0.115, 0.125, 0.09, 36]} />
+        <mesh position={[0, 0, 0.05]} material={materials.moduleGold}>
+          <torusGeometry args={[0.282, 0.0055, 8, 64]} />
         </mesh>
-        <mesh position={[0, 0, 0.052]} rotation={[Math.PI / 2, 0, 0]} material={materials.graphite}>
-          <cylinderGeometry args={[0.064, 0.07, 0.018, 28]} />
+
+        {/* hermetic magnet can */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.024]} material={materials.moduleTitanium}>
+          <cylinderGeometry args={[0.152, 0.162, 0.1, 40]} />
         </mesh>
-        {/* four radial feed-through pads */}
-        {[0.25, 2.35, 4.5, 5.4].map((a, idx) => (
-          <mesh
-            key={idx}
-            position={[Math.cos(a) * 0.49, Math.sin(a) * 0.49, 0.07]}
-            rotation={[Math.PI / 2, 0, 0]}
-            material={materials.gold}
-          >
-            <cylinderGeometry args={[0.028, 0.028, 0.022, 16]} />
-          </mesh>
-        ))}
+        <mesh position={[0, 0, 0.032]} material={materials.moduleTitaniumDark}>
+          <torusGeometry args={[0.157, 0.008, 10, 48]} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.08]} material={materials.moduleTitaniumDark}>
+          <cylinderGeometry args={[0.104, 0.11, 0.02, 32]} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.094]} material={materials.moduleGold}>
+          <cylinderGeometry args={[0.034, 0.034, 0.012, 24]} />
+        </mesh>
+        <mesh position={[0, 0, 0.1005]} material={materials.moduleGraphiteDeep}>
+          <circleGeometry args={[0.012, 16]} />
+        </mesh>
+
+        {/* hermetic feed-through pads */}
+        {[0.55, 2.2, 4.05, 5.45].map((a, idx) => {
+          const px = Math.cos(a) * 0.228;
+          const py = Math.sin(a) * 0.228;
+          return (
+            <group key={idx} position={[px, py, 0.05]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.moduleGold}>
+                <cylinderGeometry args={[0.026, 0.028, 0.018, 20]} />
+              </mesh>
+              <mesh position={[0, 0, 0.011]} material={materials.moduleGraphiteDeep}>
+                <circleGeometry args={[0.009, 14]} />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* tiny telemetry indicator */}
-        <mesh position={[0.26, -0.27, 0.092]}>
-          <circleGeometry args={[0.022, 16]} />
-          <meshBasicMaterial ref={caseLed} color="#65bfff" transparent opacity={0.7} toneMapped={false} />
-        </mesh>
+        <group position={[0.226, -0.058, 0.05]}>
+          <mesh material={materials.moduleTitanium}>
+            <torusGeometry args={[0.023, 0.006, 8, 24]} />
+          </mesh>
+          <mesh position={[0, 0, 0.004]}>
+            <circleGeometry args={[0.015, 18]} />
+            <meshBasicMaterial ref={coilLed} color="#7cc8ff" transparent opacity={0.7} toneMapped={false} depthWrite={false} />
+          </mesh>
+        </group>
         <object3D ref={(o) => { anchors.implantCoil = o; }} position={[0, 0, 0.16]} />
       </group>
 
-      {/* Hermetic electronics case */}
+      {/* ---- hermetic electronics case ---- */}
       <group position={[-0.02, 0.3, 0.015]}>
-        <RoundedBox args={[0.54, 0.45, 0.17]} radius={0.125} smoothness={6} material={materials.titaniumDark} />
-        <RoundedBox args={[0.46, 0.37, 0.06]} radius={0.095} smoothness={6} position={[0, 0, 0.08]} material={materials.graphite} />
-        <mesh position={[0, 0.005, 0.113]}>
-          <planeGeometry args={[0.375, 0.15625]} />
-          <meshBasicMaterial map={labelTex} transparent depthWrite={false} toneMapped={false} opacity={0.93} />
+        <RoundedBox args={[0.54, 0.45, 0.17]} radius={0.12} smoothness={7} material={materials.moduleCase} />
+        <mesh geometry={seamGeo} material={materials.moduleTitaniumDark} />
+        <RoundedBox
+          args={[0.42, 0.325, 0.03]}
+          radius={0.082}
+          smoothness={6}
+          position={[0, 0, 0.078]}
+          material={materials.moduleGlass}
+        />
+        <mesh position={[0, 0.005, 0.0945]}>
+          <planeGeometry args={[0.37, 0.15417]} />
+          <meshBasicMaterial map={labelTex} transparent depthWrite={false} toneMapped={false} opacity={0.95} />
         </mesh>
-        {/* micro fastener */}
-        <mesh position={[0.17, -0.12, 0.114]} rotation={[Math.PI / 2, 0, 0]} material={materials.titanium}>
-          <cylinderGeometry args={[0.017, 0.017, 0.012, 14]} />
-        </mesh>
+        {([[-1, 1], [1, 1], [-1, -1], [1, -1]] as const).map(([sx, sy]) => (
+          <group key={`${sx}-${sy}`} position={[sx * 0.17, sy * 0.118, 0.0935]}>
+            <mesh rotation={[Math.PI / 2, 0, 0]} material={materials.moduleSteel}>
+              <cylinderGeometry args={[0.013, 0.013, 0.01, 16]} />
+            </mesh>
+            <mesh position={[0, 0, 0.006]} rotation={[Math.PI / 2, 0, 0]} material={materials.moduleGraphiteDeep}>
+              <cylinderGeometry args={[0.006, 0.006, 0.005, 6]} />
+            </mesh>
+          </group>
+        ))}
+        {/* status LED on the case edge */}
+        <group position={[0.195, -0.165, 0.058]}>
+          <mesh material={materials.moduleTitaniumDark}>
+            <torusGeometry args={[0.02, 0.006, 8, 20]} />
+          </mesh>
+          <mesh position={[0, 0, 0.004]}>
+            <circleGeometry args={[0.013, 16]} />
+            <meshBasicMaterial ref={caseLed} color="#7cc8ff" transparent opacity={0.7} toneMapped={false} depthWrite={false} />
+          </mesh>
+        </group>
         <object3D ref={(o) => { anchors.implantCase = o; }} position={[0, 0, 0.2]} />
       </group>
 
-      {/* Polyimide ribbon cable + gold conductor layer */}
-      <mesh geometry={geo.ribbon} material={materials.polyimide} />
-      <mesh geometry={geo.ribbonCore} material={materials.gold} />
+      {/* ---- polyimide ribbon cable + four gold conductors ---- */}
+      <mesh geometry={geo.ribbon} material={materials.modulePolyimide} />
+      {geo.traces.map((g, i) => (
+        <mesh key={i} geometry={g} material={materials.moduleGold} />
+      ))}
 
-      {/* Strain relief where ribbon meets the array */}
-      <RoundedBox args={[0.095, 0.21, 0.07]} radius={0.03} smoothness={5} position={[0.155, -0.2, 0.06]} material={materials.graphite} />
+      {/* molded strain reliefs at the case exit and array entry */}
+      <RoundedBox
+        args={[0.13, 0.08, 0.064]}
+        radius={0.026}
+        smoothness={5}
+        position={[0.188, 0.042, 0.036]}
+        rotation={[0, 0, -0.55]}
+        material={materials.moduleGraphiteDeep}
+      />
+      <RoundedBox
+        args={[0.085, 0.175, 0.058]}
+        radius={0.028}
+        smoothness={5}
+        position={[0.095, -0.2, 0.047]}
+        material={materials.moduleGraphiteDeep}
+      />
+      {[0.078, 0.108].map((x, i) => (
+        <RoundedBox
+          key={i}
+          args={[0.016, 0.186, 0.066]}
+          radius={0.007}
+          smoothness={4}
+          position={[x, -0.2, 0.047]}
+          material={materials.moduleRubber}
+        />
+      ))}
 
-      {/* 6 × 10 epiretinal electrode array */}
+      {/* ---- 6 × 10 epiretinal electrode array ---- */}
       <group position={[0.93, -0.2, 0.075]}>
-        {/* amber carrier film */}
-        <RoundedBox args={[1.74, 1.1, 0.045]} radius={0.22} smoothness={6} material={materials.polyimide} />
-        {/* titanium perimeter rim, slightly behind */}
-        <RoundedBox args={[1.8, 1.16, 0.028]} radius={0.235} smoothness={6} position={[0, 0, -0.018]} material={materials.titaniumDark} />
-        {/* gold micro-trace artwork */}
-        <mesh position={[0, 0, 0.025]}>
+        {/* amber Kapton carrier film + darker edge */}
+        <RoundedBox
+          args={[1.72, 1.08, 0.034]}
+          radius={0.205}
+          smoothness={6}
+          position={[0, 0, 0.002]}
+          material={materials.modulePolyimide}
+        />
+        <RoundedBox
+          args={[1.76, 1.12, 0.018]}
+          radius={0.22}
+          smoothness={5}
+          position={[0, 0, -0.01]}
+          material={materials.modulePolyimideEdge}
+        />
+        {/* gold micro-trace fan-out */}
+        <mesh position={[0, 0, 0.0205]}>
           <planeGeometry args={[1.66, 1.03]} />
-          <meshBasicMaterial map={traceTex} transparent depthWrite={false} toneMapped={false} opacity={0.86} />
+          <meshBasicMaterial map={traceTex} transparent depthWrite={false} toneMapped={false} opacity={0.92} />
         </mesh>
 
-        {/* 60 platinum contacts */}
-        <instancedMesh ref={contactsRef} args={[undefined, undefined, COUNT]} material={materials.platinum} frustumCulled={false}>
-          <cylinderGeometry args={[0.049, 0.05, 0.022, 20]} />
+        {/* recessed wells */}
+        <instancedMesh
+          ref={wellsRef}
+          args={[undefined, undefined, COUNT]}
+          material={materials.modulePolyimideEdge}
+          frustumCulled={false}
+        >
+          <cylinderGeometry args={[0.057, 0.06, 0.01, 24]} />
         </instancedMesh>
 
-        {/* 60 soft glow discs — normal blending so they read on the light backdrop */}
-        <instancedMesh ref={glowRef} args={[undefined, undefined, COUNT]} frustumCulled={false}>
-          <circleGeometry args={[0.1, 20]} />
+        {/* 60 platinum contacts */}
+        <instancedMesh
+          ref={contactsRef}
+          args={[undefined, undefined, COUNT]}
+          material={materials.modulePlatinum}
+          frustumCulled={false}
+        >
+          <cylinderGeometry args={[0.042, 0.046, 0.018, 24]} />
+        </instancedMesh>
+
+        {/* feathered glow overlay driven smoothly in useFrame */}
+        <instancedMesh ref={glowRef} args={[undefined, undefined, COUNT]} frustumCulled={false} renderOrder={4}>
+          <circleGeometry args={[0.082, 20]} />
           <meshBasicMaterial
+            map={glowTex}
             color="#ffffff"
             transparent
-            opacity={0.85}
+            opacity={0.92}
             blending={THREE.NormalBlending}
             depthWrite={false}
             toneMapped={false}
           />
         </instancedMesh>
 
-        {/* corner registration marks for an engineered finish */}
+        {/* corner registration marks */}
         {[-1, 1].map((sx) =>
           [-1, 1].map((sy) => (
-            <mesh key={`${sx}-${sy}`} position={[sx * 0.795, sy * 0.505, 0.026]} material={materials.gold}>
-              <ringGeometry args={[0.018, 0.03, 18]} />
+            <mesh key={`${sx}-${sy}`} position={[sx * 0.795, sy * 0.505, 0.0235]} material={materials.moduleGold}>
+              <ringGeometry args={[0.017, 0.03, 20]} />
             </mesh>
           )),
         )}
+
+        {/* retinal tack near the corner */}
+        <group position={[0.76, 0.455, 0.02]}>
+          <mesh material={materials.moduleGold}>
+            <torusGeometry args={[0.03, 0.008, 10, 24]} />
+          </mesh>
+          <mesh position={[0, 0, 0.018]} rotation={[Math.PI / 2, 0, 0]} material={materials.moduleSteel}>
+            <cylinderGeometry args={[0.013, 0.016, 0.022, 14]} />
+          </mesh>
+          <mesh position={[0, 0, 0.036]} scale={[1, 1, 0.55]} material={materials.moduleSteel}>
+            <sphereGeometry args={[0.027, 18, 12]} />
+          </mesh>
+        </group>
+
         <object3D ref={(o) => { anchors.implantArray = o; }} position={[0.05, 0, 0.16]} />
       </group>
 

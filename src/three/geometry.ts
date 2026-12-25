@@ -137,6 +137,7 @@ export function makeFlatRibbonGeometry(
   halfThickness: number,
   tubularSegments = 44,
   radialSegments = 10,
+  lateralOffset = 0,
 ) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   const zAxis = new THREE.Vector3(0, 0, 1);
@@ -152,7 +153,7 @@ export function makeFlatRibbonGeometry(
     const normal = new THREE.Vector3().crossVectors(tangent, zAxis).normalize();
     for (let j = 0; j < cols; j++) {
       const a = (j / radialSegments) * Math.PI * 2;
-      const cx = Math.cos(a) * halfWidth;
+      const cx = lateralOffset + Math.cos(a) * halfWidth;
       const cz = Math.sin(a) * halfThickness;
       positions.push(
         p.x + normal.x * cx,
@@ -206,6 +207,51 @@ export function makeGlowTexture() {
   return tex;
 }
 
+/** Soft feathered halo used on the electrode glow layer (alpha carries the falloff). */
+export function makeElectrodeGlowTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const c = size / 2;
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  g.addColorStop(0.32, 'rgba(255, 255, 255, 0.82)');
+  g.addColorStop(0.6, 'rgba(255, 255, 255, 0.45)');
+  g.addColorStop(0.84, 'rgba(255, 255, 255, 0.14)');
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** A single punched speaker perforation: dark bore with a faint machined lip. */
+export function makeSpeakerHoleTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const c = size / 2;
+  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0, 'rgba(2, 5, 9, 1)');
+  g.addColorStop(0.36, 'rgba(4, 8, 13, 1)');
+  g.addColorStop(0.52, 'rgba(9, 15, 23, 0.98)');
+  g.addColorStop(0.6, 'rgba(88, 110, 138, 0.62)');
+  g.addColorStop(0.72, 'rgba(34, 48, 66, 0.35)');
+  g.addColorStop(0.88, 'rgba(10, 16, 26, 0)');
+  g.addColorStop(1, 'rgba(10, 16, 26, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 const DISPLAY_FONT = '"Manrope Variable", "Manrope", "Segoe UI", sans-serif';
 const MONO_FONT = '"IBM Plex Mono", "Consolas", monospace';
 
@@ -217,34 +263,79 @@ export function makeVpuLabelTexture() {
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
-
-  ctx.fillStyle = '#e8eef4';
   ctx.textBaseline = 'alphabetic';
-  ctx.font = `700 128px ${DISPLAY_FONT}`;
+
+  // top micro line
+  ctx.fillStyle = 'rgba(156, 178, 204, 0.62)';
+  ctx.font = `400 24px ${MONO_FONT}`;
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '5px';
+  ctx.fillText('SECOND SIGHT MEDICAL PRODUCTS', 48, 62);
+
+  // wordmark
+  ctx.fillStyle = '#f4f8fd';
+  ctx.font = `700 132px ${DISPLAY_FONT}`;
   if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '8px';
-  ctx.fillText('ARGUS II', 28, 190);
+  ctx.fillText('ARGUS II', 44, 196);
 
-  ctx.fillStyle = 'rgba(101, 191, 255, 0.95)';
-  ctx.fillRect(32, 232, 92, 5);
+  // cobalt accent
+  ctx.fillStyle = 'rgba(104, 170, 255, 0.96)';
+  ctx.fillRect(50, 222, 118, 6);
 
-  ctx.fillStyle = 'rgba(199, 208, 216, 0.78)';
-  ctx.font = `500 37px ${MONO_FONT}`;
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '7px';
-  ctx.fillText('VISUAL PROCESSING UNIT', 148, 248);
+  ctx.fillStyle = 'rgba(206, 222, 240, 0.92)';
+  ctx.font = `500 34px ${MONO_FONT}`;
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '8px';
+  ctx.fillText('VISUAL PROCESSING UNIT', 50, 276);
 
-  ctx.fillStyle = 'rgba(160, 176, 192, 0.55)';
-  ctx.font = `400 29px ${MONO_FONT}`;
-  ctx.fillText('SECOND SIGHT MEDICAL PRODUCTS', 32, 320);
+  // hairline divider
+  ctx.fillStyle = 'rgba(170, 194, 220, 0.22)';
+  ctx.fillRect(48, 322, 928, 2);
 
-  // micro technical detail lines
-  ctx.fillStyle = 'rgba(199, 208, 216, 0.22)';
-  for (let i = 0; i < 4; i++) {
-    ctx.fillRect(32, 380 + i * 26, 360 - i * 54, 4);
+  // left technical block
+  ctx.fillStyle = 'rgba(168, 190, 214, 0.74)';
+  ctx.font = `500 26px ${MONO_FONT}`;
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '5px';
+  ctx.fillText('EXTERNAL UNIT  /  REV. II', 48, 382);
+  ctx.fillStyle = 'rgba(140, 164, 190, 0.55)';
+  ctx.font = `400 24px ${MONO_FONT}`;
+  ctx.fillText('WEARABLE VISUAL PROCESSOR', 48, 424);
+
+  // right technical block
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(168, 190, 214, 0.66)';
+  ctx.font = `500 24px ${MONO_FONT}`;
+  ctx.fillText('MODULE 02 / VPU', 976, 382);
+  ctx.fillStyle = 'rgba(140, 164, 190, 0.46)';
+  ctx.font = `400 22px ${MONO_FONT}`;
+  ctx.fillText('REV. II  ·  0202', 976, 424);
+  ctx.textAlign = 'left';
+
+  // faint micro detail lines
+  ctx.fillStyle = 'rgba(170, 194, 220, 0.14)';
+  for (let i = 0; i < 3; i++) {
+    ctx.fillRect(48, 468 + i * 20, 250 - i * 56, 3);
   }
 
-  ctx.fillStyle = 'rgba(199, 208, 216, 0.38)';
-  ctx.font = `400 25px ${MONO_FONT}`;
-  ctx.fillText('EXTERNAL UNIT  /  REV. II', 32, 592);
+  // decorative serial bars, lower right
+  const bars = [3, 7, 4, 9, 2, 6, 8, 3, 5, 10, 4, 7, 2, 8, 5, 3];
+  let bx = 976;
+  ctx.fillStyle = 'rgba(186, 208, 232, 0.34)';
+  for (let i = bars.length - 1; i >= 0; i--) {
+    const bw = bars[i] >= 7 ? 6 : 3;
+    ctx.fillRect(bx - bw, 548, bw, 48);
+    bx -= bw + (bars[i] % 3 === 0 ? 7 : 4);
+  }
+  ctx.fillStyle = 'rgba(150, 174, 200, 0.42)';
+  ctx.font = `400 20px ${MONO_FONT}`;
+  ctx.textAlign = 'right';
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '4px';
+  ctx.fillText('02 / VPU-II', 976, 626);
+  ctx.textAlign = 'left';
+
+  // footer
+  ctx.fillStyle = 'rgba(140, 164, 190, 0.48)';
+  ctx.font = `400 22px ${MONO_FONT}`;
+  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '4px';
+  ctx.fillText('BODY-WORN VISUAL PROCESSING UNIT', 48, 604);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -261,23 +352,23 @@ export function makeImplantLabelTexture() {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
 
-  ctx.fillStyle = '#dfe7ee';
+  ctx.fillStyle = '#e9f0f7';
   ctx.font = `700 92px ${DISPLAY_FONT}`;
   if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '4px';
-  ctx.fillText('ARGUS II', 28, 120);
+  ctx.fillText('ARGUS II', 28, 118);
 
-  ctx.fillStyle = 'rgba(101, 191, 255, 0.9)';
-  ctx.fillRect(30, 148, 64, 4);
+  ctx.fillStyle = 'rgba(104, 170, 255, 0.92)';
+  ctx.fillRect(30, 146, 70, 4);
 
-  ctx.fillStyle = 'rgba(199, 208, 216, 0.72)';
-  ctx.font = `500 30px ${MONO_FONT}`;
+  ctx.fillStyle = 'rgba(199, 214, 230, 0.78)';
+  ctx.font = `500 29px ${MONO_FONT}`;
   if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '5px';
-  ctx.fillText('EPIRETINAL IMPLANT', 112, 160);
+  ctx.fillText('EPIRETINAL IMPLANT', 116, 158);
 
-  ctx.fillStyle = 'rgba(160, 176, 192, 0.45)';
+  ctx.fillStyle = 'rgba(160, 178, 198, 0.55)';
   ctx.font = `400 24px ${MONO_FONT}`;
-  ctx.fillText('60 ELECTRODES  ·  6 × 10 ARRAY', 30, 232);
-  ctx.fillText('HERMETIC ELECTRONICS CASE', 30, 270);
+  ctx.fillText('60 ELECTRODES  ·  6 × 10 ARRAY', 30, 228);
+  ctx.fillText('HERMETIC ELECTRONICS CASE', 30, 266);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -285,7 +376,11 @@ export function makeImplantLabelTexture() {
   return tex;
 }
 
-/** Gold micro-trace pattern placed under the 60 electrode contacts */
+/**
+ * Gold micro-trace artwork under the 60 electrode contacts. Every contact gets
+ * an annular landing ring plus a fine trace routed to its own lane and fanned
+ * into the ribbon entry at the left edge, matching the array geometry.
+ */
 export function makeArrayTraceTexture(cols = 10, rows = 6) {
   const w = 1024;
   const h = 640;
@@ -295,55 +390,91 @@ export function makeArrayTraceTexture(cols = 10, rows = 6) {
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
 
-  const padX = 88;
-  const padY = 82;
-  const stepX = (w - padX * 2) / (cols - 1);
-  const stepY = (h - padY * 2) / (rows - 1);
+  // Geometry in world units matches the array plane (1.66 × 1.03) and the
+  // instanced contact grid in RetinalImplant.tsx.
+  const planeW = 1.66;
+  const planeH = 1.03;
+  const sx = w / planeW;
+  const sy = h / planeH;
+  const stepX = 0.136 * sx;
+  const stepY = 0.145 * sy;
+  const x0 = w / 2 - ((cols - 1) / 2) * stepX;
+  const y0 = h / 2 - ((rows - 1) / 2) * stepY;
+  const entryY = h / 2;
 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  const total = cols * rows;
+
+  // Fine perimeter guard ring
+  ctx.strokeStyle = 'rgba(206, 168, 100, 0.34)';
+  ctx.lineWidth = 3.4;
+  const inset = 22;
+  const rad = 118;
+  ctx.beginPath();
+  ctx.moveTo(inset + rad, inset);
+  ctx.lineTo(w - inset - rad, inset);
+  ctx.arcTo(w - inset, inset, w - inset, inset + rad, rad);
+  ctx.lineTo(w - inset, h - inset - rad);
+  ctx.arcTo(w - inset, h - inset, w - inset - rad, h - inset, rad);
+  ctx.lineTo(inset + rad, h - inset);
+  ctx.arcTo(inset, h - inset, inset, h - inset - rad, rad);
+  ctx.lineTo(inset, inset + rad);
+  ctx.arcTo(inset, inset, inset + rad, inset, rad);
+  ctx.closePath();
+  ctx.stroke();
+
+  // Fan-out traces, one dedicated lane per electrode so the routing stays legible
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x = padX + c * stepX;
-      const y = padY + r * stepY;
-      // each electrode gets three fine routing traces fanning out to the edges
-      const toTop = r < rows / 2;
-      const endY = toTop ? 12 : h - 12;
-      const lanes = [-9, 0, 9];
-      lanes.forEach((offset, idx) => {
-        const laneX = x + offset * (1 + idx * 0.3);
-        ctx.strokeStyle = idx === 1 ? 'rgba(219, 178, 104, 0.62)' : 'rgba(186, 142, 74, 0.36)';
-        ctx.lineWidth = idx === 1 ? 2.2 : 1.4;
-        ctx.beginPath();
-        ctx.moveTo(x + offset * 0.5, y + (toTop ? -22 : 22));
-        ctx.bezierCurveTo(
-          x + offset * 0.6,
-          y + (toTop ? -52 : 52),
-          laneX,
-          toTop ? y - 76 : y + 76,
-          laneX,
-          toTop ? y - 108 : y + 108,
-        );
-        ctx.lineTo(laneX + (laneX - x) * 0.15, endY);
-        ctx.stroke();
-      });
-      // little contact pad halo
-      ctx.strokeStyle = 'rgba(219, 178, 104, 0.28)';
-      ctx.lineWidth = 2;
+      const n = r * cols + c;
+      const cx = x0 + c * stepX;
+      const cy = y0 + r * stepY;
+      const laneX = 30 + n * 2.6;
+      const exitY = entryY + (n - (total - 1) / 2) * 1.15;
+      const elbow = 7;
+
+      ctx.strokeStyle = (r + c) % 3 === 0 ? 'rgba(236, 198, 126, 0.62)' : 'rgba(206, 160, 90, 0.5)';
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
-      ctx.arc(x, y, 25, 0, Math.PI * 2);
+      ctx.moveTo(cx - 34, cy);
+      ctx.lineTo(laneX + elbow, cy);
+      const dir = exitY >= cy ? 1 : -1;
+      ctx.quadraticCurveTo(laneX, cy, laneX, cy + dir * elbow);
+      ctx.lineTo(laneX, exitY - dir * elbow);
+      ctx.quadraticCurveTo(laneX, exitY, laneX - elbow, exitY);
+      ctx.lineTo(4, exitY);
       ctx.stroke();
+
+      // landing ring around the platinum contact
+      ctx.strokeStyle = 'rgba(232, 194, 122, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 31, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // inner via shadow
+      ctx.strokeStyle = 'rgba(96, 66, 30, 0.5)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 23, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // micro via next to each pad
+      ctx.fillStyle = 'rgba(240, 208, 142, 0.8)';
+      ctx.beginPath();
+      ctx.arc(cx - 40, cy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
-  // edge buses
-  ctx.strokeStyle = 'rgba(219, 178, 104, 0.4)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(36, 36);
-  ctx.lineTo(36, h - 36);
-  ctx.stroke();
+  // Light fill at the ribbon entry so the fan converges into the cable
+  const entry = ctx.createLinearGradient(0, 0, 120, 0);
+  entry.addColorStop(0, 'rgba(214, 176, 104, 0.22)');
+  entry.addColorStop(1, 'rgba(214, 176, 104, 0)');
+  ctx.fillStyle = entry;
+  ctx.fillRect(0, entryY - 54, 120, 108);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -507,6 +638,138 @@ export const materials = {
     transparent: true,
     opacity: 0.8,
     toneMapped: false,
+  }),
+
+  // ---- VPU / implant / telemetry materials: bead-blasted graphite, satin
+  // titanium, glossy optical glass, amber Kapton, wound copper and platinum.
+  // Tuned against the bright studio so metals stay crisp instead of washing out ----
+  moduleGraphite: new THREE.MeshPhysicalMaterial({
+    color: '#1c2531',
+    metalness: 0.78,
+    roughness: 0.44,
+    clearcoat: 0.22,
+    clearcoatRoughness: 0.38,
+    envMapIntensity: 0.62,
+  }),
+  moduleGraphiteDeep: new THREE.MeshPhysicalMaterial({
+    color: '#0f151e',
+    metalness: 0.62,
+    roughness: 0.52,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.5,
+    envMapIntensity: 0.5,
+  }),
+  moduleGlass: new THREE.MeshPhysicalMaterial({
+    color: '#060c16',
+    metalness: 0.25,
+    roughness: 0.1,
+    clearcoat: 1,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 0.85,
+  }),
+  moduleTitanium: new THREE.MeshPhysicalMaterial({
+    color: '#c3cdd8',
+    metalness: 1,
+    roughness: 0.28,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.25,
+    envMapIntensity: 1.05,
+  }),
+  moduleTitaniumDark: new THREE.MeshPhysicalMaterial({
+    color: '#3d4a5c',
+    metalness: 1,
+    roughness: 0.34,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.85,
+  }),
+  moduleSteel: new THREE.MeshPhysicalMaterial({
+    color: '#aeb9c5',
+    metalness: 1,
+    roughness: 0.22,
+    envMapIntensity: 1.15,
+  }),
+  moduleCase: new THREE.MeshPhysicalMaterial({
+    color: '#8fa0b3',
+    metalness: 1,
+    roughness: 0.36,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.4,
+    envMapIntensity: 0.78,
+  }),
+  moduleRubber: new THREE.MeshStandardMaterial({
+    color: '#141a23',
+    metalness: 0,
+    roughness: 0.86,
+    envMapIntensity: 0.35,
+  }),
+  moduleCopper: new THREE.MeshPhysicalMaterial({
+    color: '#b56c3e',
+    metalness: 1,
+    roughness: 0.33,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.28,
+    envMapIntensity: 0.95,
+  }),
+  moduleCopperLight: new THREE.MeshPhysicalMaterial({
+    color: '#cf8854',
+    metalness: 1,
+    roughness: 0.28,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 1.0,
+  }),
+  moduleCopperDark: new THREE.MeshPhysicalMaterial({
+    color: '#8b4c27',
+    metalness: 1,
+    roughness: 0.38,
+    envMapIntensity: 0.9,
+  }),
+  moduleGold: new THREE.MeshPhysicalMaterial({
+    color: '#d2aa64',
+    metalness: 1,
+    roughness: 0.28,
+    envMapIntensity: 1.0,
+  }),
+  moduleFerrite: new THREE.MeshPhysicalMaterial({
+    color: '#232830',
+    metalness: 0.35,
+    roughness: 0.7,
+    envMapIntensity: 0.4,
+  }),
+  modulePolyimide: new THREE.MeshPhysicalMaterial({
+    color: '#8f541d',
+    metalness: 0.18,
+    roughness: 0.3,
+    clearcoat: 0.7,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 0.85,
+  }),
+  modulePolyimideEdge: new THREE.MeshPhysicalMaterial({
+    color: '#5f3714',
+    metalness: 0.2,
+    roughness: 0.42,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.65,
+  }),
+  moduleSilicone: new THREE.MeshPhysicalMaterial({
+    color: '#dbe6f0',
+    metalness: 0,
+    roughness: 0.16,
+    transparent: true,
+    opacity: 0.42,
+    clearcoat: 1,
+    clearcoatRoughness: 0.05,
+    ior: 1.41,
+    envMapIntensity: 0.95,
+    depthWrite: false,
+  }),
+  modulePlatinum: new THREE.MeshPhysicalMaterial({
+    color: '#d7dfe7',
+    metalness: 1,
+    roughness: 0.24,
+    envMapIntensity: 1.15,
   }),
 
   // ---- dedicated Argus II eyewear materials: polished obsidian acetate,

@@ -4,7 +4,14 @@ import { Environment, Lightformer } from '@react-three/drei';
 import * as THREE from 'three';
 import { anchors } from '../lib/sceneAnchors';
 import { viewBridge } from '../lib/sceneBridge';
-import { bell, clamp, lerp, orbit, scene, smoothstep, smootherstep, type Zone } from '../lib/sceneState';
+import { bell, clamp, damp, lerp, orbit, scene, smoothstep, smootherstep, type Zone } from '../lib/sceneState';
+import {
+  arcEdgeFade,
+  arcPulseStrength,
+  arcPulseU,
+  makeArcGeometry,
+  makeArcMaterial,
+} from './energyArcs';
 import {
   CAMERA_FOV,
   COMPACT_BREAKPOINT,
@@ -543,13 +550,15 @@ function GlowLayer() {
   const vpuGlow = useRef<THREE.Sprite>(null);
   const linkGlow = useRef<THREE.Sprite>(null);
   const arrayGlow = useRef<THREE.Sprite>(null);
+  const weights = useRef({ cam: 0, vpu: 0, link: 0, arr: 0 });
   const v = useMemo(() => new THREE.Vector3(), []);
   const v2 = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => () => glowTex.dispose(), [glowTex]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
+    const dt = Math.min(delta, 0.05);
     const zone = scene.zone;
     let camW = 0;
     let vpuW = 0;
@@ -582,12 +591,20 @@ function GlowLayer() {
       linkW *= 0.85;
       arrW *= 0.85;
     }
+    // Frame-rate independent damping removes the halo pops at zone hand-offs.
+    const k = 1 - Math.exp(-4.2 * dt);
+    const w = weights.current;
+    w.cam += (camW - w.cam) * k;
+    w.vpu += (vpuW - w.vpu) * k;
+    w.link += (linkW - w.link) * k;
+    w.arr += (arrW - w.arr) * k;
+
     const pulse = scene.reducedMotion ? 0.9 : 0.88 + 0.12 * Math.sin(t * 1.8);
 
     const place = (sprite: THREE.Sprite | null, anchor: THREE.Object3D | null | undefined, weight: number, size: number) => {
       if (!sprite) return;
       const mat = sprite.material as THREE.SpriteMaterial;
-      if (!anchor || weight <= 0.008) {
+      if (!anchor || weight <= 0.006) {
         sprite.visible = false;
         return;
       }
@@ -598,11 +615,11 @@ function GlowLayer() {
       mat.opacity = Math.min(0.85, weight * pulse);
     };
 
-    place(cameraGlow.current, anchors.cameraLens, camW, 1.15);
-    place(vpuGlow.current, anchors.vpuCenter, vpuW, 2.25);
+    place(cameraGlow.current, anchors.cameraLens, w.cam, 1.15);
+    place(vpuGlow.current, anchors.vpuCenter, w.vpu, 2.25);
 
     if (linkTarget) {
-      place(linkGlow.current, linkTarget, linkW, 2.4);
+      place(linkGlow.current, linkTarget, w.link, 2.4);
     } else if (anchors.glassesTelemetry && anchors.implantCoil) {
       anchors.glassesTelemetry.getWorldPosition(v);
       anchors.implantCoil.getWorldPosition(v2);
@@ -611,15 +628,15 @@ function GlowLayer() {
       if (linkGlow.current) {
         const mat = linkGlow.current.material as THREE.SpriteMaterial;
         linkGlow.current.position.copy(v);
-        linkGlow.current.visible = linkW > 0.008;
+        linkGlow.current.visible = w.link > 0.006;
         linkGlow.current.scale.setScalar(2.3);
-        mat.opacity = Math.min(0.85, linkW * pulse);
+        mat.opacity = Math.min(0.85, w.link * pulse);
       }
     } else if (linkGlow.current) {
       linkGlow.current.visible = false;
     }
 
-    place(arrayGlow.current, anchors.implantArray, arrW, 2.9);
+    place(arrayGlow.current, anchors.implantArray, w.arr, 2.9);
   });
 
   const makeMat = () =>
@@ -663,43 +680,73 @@ function GlowLayer() {
 
 const ARC_COUNT = 3;
 const PULSES_PER_ARC = 2;
+const LINK_PHASES = [0, 0.36, 0.72];
+const LINK_SPEED = 0.36;
+const LINK_DENSITY = 2;
+// Normalised arcs in a local frame: start = (0,0,0), end = (1,0,0).
+const LINK_ARC_DEFS: [number, number, number][][] = [
+  [
+    [0, 0, 0],
+    [0.2, 0.96, 0.42],
+    [0.72, 1.04, 0.52],
+    [1, 0, 0],
+  ],
+  [
+    [0, 0, 0],
+    [0.22, 0.66, 0.34],
+    [0.74, 0.74, 0.42],
+    [1, 0, 0],
+  ],
+  [
+    [0, 0, 0],
+    [0.24, 0.38, 0.22],
+    [0.74, 0.44, 0.28],
+    [1, 0, 0],
+  ],
+];
 
 function WirelessLink() {
   const group = useRef<THREE.Group>(null);
-  const meshes = useRef<(THREE.Mesh | null)[]>([]);
   const pulses = useRef<(THREE.Sprite | null)[]>([]);
-  const frameSkip = useRef(0);
+  const weight = useRef(0);
+  const timeRef = useRef(0);
   const glowTex = useMemo(() => makeGlowTexture(), []);
   const arcMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#2563eb',
-        transparent: true,
-        opacity: 0,
-        blending: THREE.NormalBlending,
-        depthWrite: false,
-        depthTest: false,
-        toneMapped: false,
-      }),
+    () => makeArcMaterial({ color: '#2b6be8', hotColor: '#9cc8ff', speed: LINK_SPEED, pulseDensity: LINK_DENSITY }),
     [],
   );
-  const pulseMat = useMemo(
+  const pulseMats = useMemo(
     () =>
-      new THREE.SpriteMaterial({
-        map: glowTex,
-        color: '#ffffff',
-        transparent: true,
-        opacity: 0,
-        blending: THREE.NormalBlending,
-        depthWrite: false,
-        depthTest: false,
-        toneMapped: false,
-      }),
+      Array.from(
+        { length: ARC_COUNT * PULSES_PER_ARC },
+        () =>
+          new THREE.SpriteMaterial({
+            map: glowTex,
+            color: '#ffffff',
+            transparent: true,
+            opacity: 0,
+            blending: THREE.NormalBlending,
+            depthWrite: false,
+            toneMapped: false,
+          }),
+      ),
     [glowTex],
   );
 
-  const curves = useMemo(
-    () => Array.from({ length: ARC_COUNT }, () => new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()])),
+  // Arcs are built once in a normalised space and re-fitted between the two
+  // anchors every frame — no per-frame geometry allocation or disposal churn.
+  const arcs = useMemo(
+    () => LINK_ARC_DEFS.map((pts, i) => makeArcGeometry(pts, 0.0125 - i * 0.0009, LINK_PHASES[i], 64, 8)),
+    [],
+  );
+  const basis = useMemo(
+    () => ({
+      x: new THREE.Vector3(),
+      y: new THREE.Vector3(),
+      z: new THREE.Vector3(),
+      m: new THREE.Matrix4(),
+      q: new THREE.Quaternion(),
+    }),
     [],
   );
   const vStart = useMemo(() => new THREE.Vector3(), []);
@@ -708,75 +755,99 @@ function WirelessLink() {
 
   useEffect(() => {
     return () => {
-      meshes.current.forEach((m) => m?.geometry.dispose());
-      glowTex.dispose();
+      arcs.forEach((a) => a.geo.dispose());
       arcMat.dispose();
-      pulseMat.dispose();
+      pulseMats.forEach((m) => m.dispose());
+      glowTex.dispose();
     };
-  }, [glowTex, arcMat, pulseMat]);
+  }, [arcs, arcMat, pulseMats, glowTex]);
 
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const w = scene.zone === 'tech' ? techWeights(scene.tech).telemetry : 0;
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const g = group.current;
+    if (!g) return;
+    const reduced = scene.reducedMotion;
+
+    const target = scene.zone === 'tech' ? techWeights(scene.tech).telemetry : 0;
+    weight.current = damp(weight.current, target, 4.2, dt);
+    if (!reduced) timeRef.current += dt;
+    const t = timeRef.current;
+    const w = weight.current;
+
     const visible = w > 0.012 && !!anchors.glassesTelemetry && !!anchors.implantCoil;
-    if (group.current) group.current.visible = visible;
-    if (!visible) return;
+    g.visible = visible;
+    arcMat.uniforms.uTime.value = t;
+    arcMat.uniforms.uOpacity.value = 0.9 * w;
+    arcMat.uniforms.uPulse.value = reduced ? 0.3 : 1;
+
+    if (!visible) {
+      for (let i = 0; i < pulses.current.length; i++) {
+        const sp = pulses.current[i];
+        if (sp) sp.visible = false;
+      }
+      return;
+    }
 
     anchors.glassesTelemetry!.getWorldPosition(vStart);
     anchors.implantCoil!.getWorldPosition(vEnd);
-    const dist = vStart.distanceTo(vEnd);
+    basis.x.subVectors(vEnd, vStart);
+    const dist = basis.x.length();
+    if (dist < 0.0001) return;
+    basis.x.multiplyScalar(1 / dist);
+    basis.z.set(0, 0, 1);
+    basis.y.crossVectors(basis.z, basis.x);
+    if (basis.y.lengthSq() < 1e-5) basis.y.set(0, 1, 0);
+    basis.y.normalize();
+    basis.z.crossVectors(basis.x, basis.y).normalize();
+    basis.m.makeBasis(basis.x, basis.y, basis.z);
+    basis.q.setFromRotationMatrix(basis.m);
+
     const height = clamp(dist * 0.3, 0.55, 1.7);
-    frameSkip.current++;
+    const depth = Math.min(dist * 0.42, 1.1);
+    g.position.copy(vStart);
+    g.quaternion.copy(basis.q);
+    g.scale.set(dist, height, depth);
+    g.updateMatrixWorld(true);
 
-    for (let k = 0; k < ARC_COUNT; k++) {
-      const curve = curves[k];
-      const spread = (k - 1) * 0.42;
-      const pts = curve.points;
-      pts[0].copy(vStart);
-      pts[1].copy(vStart).add(vTmp.set(0.3 + spread * 0.45, height * (0.86 - k * 0.05), 0.3));
-      pts[2].copy(vEnd).add(vTmp.set(-0.24 + spread * 0.4, height * (1.04 - k * 0.03), 0.3 + k * 0.05));
-      pts[3].copy(vEnd);
-
-      const mesh = meshes.current[k];
-      if (mesh && frameSkip.current % 3 === k) {
-        const nextGeo = new THREE.TubeGeometry(curve, 40, 0.017 - k * 0.002, 6, false);
-        mesh.geometry.dispose();
-        mesh.geometry = nextGeo;
-      }
-
-      for (let p = 0; p < PULSES_PER_ARC; p++) {
-        const sprite = pulses.current[k * PULSES_PER_ARC + p];
+    for (let i = 0; i < arcs.length; i++) {
+      for (let k = 0; k < PULSES_PER_ARC; k++) {
+        const idx = i * PULSES_PER_ARC + k;
+        const sprite = pulses.current[idx];
         if (!sprite) continue;
-        const u = (t * 0.42 + k * 0.21 + p * 0.5) % 1;
-        curve.getPointAt(u, vTmp);
-        sprite.position.copy(vTmp);
-        const fade = Math.sin(u * Math.PI);
-        sprite.scale.setScalar(0.16 + 0.26 * fade);
-        sprite.material.opacity = clamp(w * 1.35, 0, 1) * fade;
-        sprite.visible = fade > 0.03;
+        const mat = pulseMats[idx];
+        const u = arcPulseU(k, LINK_PHASES[i], t, LINK_SPEED, LINK_DENSITY);
+        const edge = arcEdgeFade(u);
+        const strength = arcPulseStrength(u, LINK_PHASES[i], t, LINK_SPEED, LINK_DENSITY);
+        const op = reduced ? 0 : w * edge * 0.9;
+        mat.opacity = op;
+        sprite.visible = op > 0.012;
+        if (sprite.visible) {
+          arcs[i].curve.getPointAt(clamp(u, 0, 1), vTmp);
+          vTmp.applyMatrix4(g.matrixWorld);
+          sprite.position.copy(vTmp);
+          sprite.scale.setScalar(0.22 + 0.14 * strength);
+        }
       }
     }
-
-    arcMat.opacity = clamp(w * 0.62, 0, 0.7) * (0.82 + 0.18 * Math.sin(t * 2.4));
   });
 
   return (
-    <group ref={group} visible={false}>
-      {Array.from({ length: ARC_COUNT }).map((_, k) => (
-        <mesh
-          key={k}
-          ref={(m) => { meshes.current[k] = m; }}
-          material={arcMat}
-          renderOrder={7}
-          frustumCulled={false}
-        >
-          <bufferGeometry />
-        </mesh>
+    <>
+      <group ref={group} visible={false}>
+        {arcs.map((arc, k) => (
+          <mesh key={k} geometry={arc.geo} material={arcMat} renderOrder={7} frustumCulled={false} />
+        ))}
+      </group>
+      {pulseMats.map((mat, i) => (
+        <sprite
+          key={i}
+          ref={(s) => { pulses.current[i] = s; }}
+          material={mat}
+          renderOrder={9}
+          visible={false}
+        />
       ))}
-      {Array.from({ length: ARC_COUNT * PULSES_PER_ARC }).map((_, i) => (
-        <sprite key={i} ref={(s) => { pulses.current[i] = s; }} material={pulseMat} renderOrder={9} visible={false} />
-      ))}
-    </group>
+    </>
   );
 }
 
