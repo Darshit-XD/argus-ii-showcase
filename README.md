@@ -35,7 +35,7 @@ npm run preview
 - Realistic procedural hardware for the rest of the system: a bead-blasted graphite video processing unit with a glossy glass face, punched speaker perforations, knurled rotary dial, tactile key, socket screws and strain-relieved cable boot; a silicone-encapsulated receiver coil, satin titanium hermetic case and amber Kapton 6 × 10 electrode array with gold fan-out traces and platinum contacts; and distinct external transmitter / implanted receiver telemetry coils
 - Scroll-driven 3D technology story with five chapters
 - Interactive exploded engineering view (drag to orbit, reset view, anchored callouts)
-- Six-stage How It Works sequence with animated diagrams, ending in an illustrative retinitis pigmentosa comparison — vision before Argus II (constricted, blurred tunnel) and with Argus II (coarse phosphene pattern)
+- Six-stage How It Works sequence with animated diagrams, ending in an illustrative retinitis pigmentosa comparison — vision before Argus II (constricted, blurred tunnel) and with Argus II (a clear, vivid street scene under a soft 6 × 10 lattice of glowing light points, labelled illustrative and not a guarantee of outcomes)
 - Technical specifications with array and placement schematics
 - Four product-detail close-ups and a full-screen closing with an interactive, transparent-background 360° 3D overview of the glasses (drag or use the arrow keys, reset view) and the historical disclaimer
 - Site-wide animated gradient aurora powered by the WebGL `AnimatedGradient` shader (`src/components/SiteAurora.tsx`), with soft paper veils blending one section into the next

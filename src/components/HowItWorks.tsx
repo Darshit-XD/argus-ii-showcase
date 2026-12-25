@@ -61,10 +61,10 @@ const STEPS: Step[] = [
     num: '06',
     tag: 'BEFORE & WITH ARGUS II',
     short: 'COMPARE',
-    title: 'From a narrow tunnel to points of light.',
+    title: 'From a narrow tunnel to a clearer view.',
     copy:
-      'Retinitis pigmentosa gradually degrades the light-sensing photoreceptors. Before Argus II, awareness of a scene is often reduced to a constricted, blurred tunnel. With the system, the camera and electrode array bypass those lost cells to stimulate the retina directly, producing a coarse pattern of light spots called phosphenes.',
-    note: 'RP-affected vision → phosphenes · illustrative comparison',
+      'Retinitis pigmentosa gradually degrades the light-sensing photoreceptors. Before Argus II, awareness of a scene is often reduced to a constricted, blurred tunnel. With the system, the camera and electrode array bypass those lost cells to stimulate the retina directly — the brain perceives a clearer, more defined scene of light, shape and contrast.',
+    note: 'RP-affected → clearer vision · illustrative comparison',
   },
 ];
 
