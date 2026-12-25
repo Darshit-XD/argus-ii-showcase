@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
-import { LoadingScreen } from './components/LoadingScreen';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { IntroCutscene } from './components/IntroCutscene';
 import { Navbar } from './components/Navbar';
 import { HeroSection, HeroWordmark } from './components/Hero';
 import { TechnologySection } from './components/TechnologySection';
@@ -24,6 +23,7 @@ import {
 export default function App() {
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
+  const revealedRef = useRef(false);
   const zone = useSceneZone();
   useOrbitInput();
 
@@ -41,7 +41,7 @@ export default function App() {
       window.history.scrollRestoration = 'manual';
     }
 
-    // Hold the page at the top while the loader is on screen.
+    // Hold the page at the top while the opening cutscene is on screen.
     setScrollLock(true);
     document.documentElement.classList.add('is-loading');
     window.scrollTo(0, 0);
@@ -63,16 +63,24 @@ export default function App() {
     };
   }, []);
 
-  const finishLoading = useCallback(() => {
+  // The opening cutscene opens its iris over the live page: wake the hero and
+  // 3D model as soon as the reveal starts so they are already in motion.
+  const revealHero = useCallback(() => {
+    if (revealedRef.current) return;
+    revealedRef.current = true;
     setReady(true);
     scene.ready = true;
+  }, []);
+
+  const finishLoading = useCallback(() => {
+    revealHero();
     setLoading(false);
     setScrollLock(false);
     document.documentElement.classList.remove('is-loading');
     window.scrollTo(0, 0);
     window.setTimeout(() => ScrollTrigger.refresh(), 120);
     window.setTimeout(() => ScrollTrigger.refresh(), 700);
-  }, []);
+  }, [revealHero]);
 
   // The WebGL scene stays live through every chapter, including How It Works
   // and Specifications, where the glasses sit on their own translucent stage.
@@ -106,7 +114,7 @@ export default function App() {
       <div className="grain" aria-hidden="true" />
       <Navbar ready={ready} />
 
-      <AnimatePresence>{loading && <LoadingScreen onFinished={finishLoading} />}</AnimatePresence>
+      {loading && <IntroCutscene onReveal={revealHero} onFinished={finishLoading} />}
     </>
   );
 }
