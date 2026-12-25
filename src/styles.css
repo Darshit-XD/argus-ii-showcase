@@ -359,12 +359,12 @@ html.scroll-locked body {
 
 .cutscene {
   --cutscene-cx: 50%;
-  --cutscene-cy: 54%;
+  --cutscene-cy: 58%;
   position: fixed;
   inset: 0;
   z-index: 200;
   overflow: hidden;
-  color: #f4f9ff;
+  color: var(--ink);
   background: transparent;
 }
 
@@ -373,7 +373,7 @@ html.scroll-locked body {
   inset: 0;
   overflow: hidden;
   background:
-    radial-gradient(88% 82% at var(--cutscene-cx) var(--cutscene-cy), #0c1f3a 0%, #071426 42%, #030912 100%);
+    radial-gradient(86% 80% at var(--cutscene-cx) var(--cutscene-cy), #ffffff 0%, #f2f7fd 42%, #e6effb 76%, #dbe7f7 100%);
   isolation: isolate;
   animation: cutscene-world-in 480ms ease-out both;
 }
@@ -391,12 +391,12 @@ html.scroll-locked body {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(147, 197, 253, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(147, 197, 253, 0.075) 1px, transparent 1px);
+    linear-gradient(rgba(15, 40, 68, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 40, 68, 0.06) 1px, transparent 1px);
   background-size: 88px 88px;
   -webkit-mask-image: radial-gradient(64% 58% at var(--cutscene-cx) var(--cutscene-cy), #000, transparent 78%);
   mask-image: radial-gradient(64% 58% at var(--cutscene-cx) var(--cutscene-cy), #000, transparent 78%);
-  opacity: 0.6;
+  opacity: 0.9;
   pointer-events: none;
 }
 
@@ -413,7 +413,7 @@ html.scroll-locked body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(120% 98% at 50% 48%, transparent 40%, rgba(1, 5, 12, 0.66) 100%);
+  background: radial-gradient(120% 98% at 50% 48%, transparent 46%, rgba(111, 143, 187, 0.22) 100%);
 }
 
 /* ---- header ------------------------------------------------------------- */
@@ -435,13 +435,13 @@ html.scroll-locked body {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #dbeafe;
+  color: var(--ink);
 }
 
 .cutscene__brand svg {
   flex-shrink: 0;
-  color: #93c5fd;
-  filter: drop-shadow(0 0 14px rgba(59, 130, 246, 0.65));
+  color: var(--blue);
+  filter: drop-shadow(0 4px 10px rgba(37, 99, 235, 0.32));
 }
 
 .cutscene__brand-text {
@@ -456,7 +456,7 @@ html.scroll-locked body {
   font-weight: 700;
   letter-spacing: 0.28em;
   line-height: 1.15;
-  color: #f8fbff;
+  color: var(--ink);
 }
 
 .cutscene__brand-sub {
@@ -464,7 +464,7 @@ html.scroll-locked body {
   font-size: clamp(0.46rem, 0.55vw, 0.56rem);
   letter-spacing: 0.22em;
   line-height: 1.4;
-  color: rgba(191, 219, 254, 0.62);
+  color: rgba(34, 54, 78, 0.6);
 }
 
 .cutscene__skip {
@@ -473,11 +473,12 @@ html.scroll-locked body {
   gap: 10px;
   padding: 8px 9px 8px 16px;
   border-radius: 999px;
-  border: 1px solid rgba(191, 219, 254, 0.22);
-  background: rgba(8, 20, 38, 0.55);
+  border: 1px solid rgba(15, 40, 68, 0.14);
+  background: rgba(255, 255, 255, 0.74);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  color: rgba(226, 240, 255, 0.82);
+  box-shadow: 0 6px 18px rgba(15, 40, 68, 0.07);
+  color: var(--silver);
   font-family: var(--font-mono);
   font-size: 0.6rem;
   letter-spacing: 0.16em;
@@ -487,13 +488,15 @@ html.scroll-locked body {
     color 0.3s var(--ease),
     border-color 0.3s var(--ease),
     background-color 0.3s var(--ease),
+    box-shadow 0.3s var(--ease),
     transform 0.3s var(--ease);
 }
 
 .cutscene__skip:hover {
-  color: #ffffff;
-  border-color: rgba(147, 197, 253, 0.65);
-  background: rgba(37, 99, 235, 0.28);
+  color: var(--blue);
+  border-color: rgba(37, 99, 235, 0.45);
+  background: #ffffff;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.16);
 }
 
 .cutscene__skip:active {
@@ -501,7 +504,7 @@ html.scroll-locked body {
 }
 
 .cutscene__skip:focus-visible {
-  outline-color: #93c5fd;
+  outline-color: var(--blue);
   outline-offset: 3px;
 }
 
@@ -512,12 +515,12 @@ html.scroll-locked body {
   min-width: 30px;
   padding: 4px 7px;
   border-radius: 999px;
-  border: 1px solid rgba(191, 219, 254, 0.2);
-  background: rgba(191, 219, 254, 0.08);
+  border: 1px solid rgba(15, 40, 68, 0.14);
+  background: rgba(15, 40, 68, 0.05);
   font-family: var(--font-mono);
   font-size: 0.54rem;
   letter-spacing: 0.08em;
-  color: rgba(224, 242, 254, 0.8);
+  color: var(--silver);
 }
 
 /* ---- kinetic copy ------------------------------------------------------- */
@@ -544,18 +547,18 @@ html.scroll-locked body {
   font-size: 0.62rem;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: rgba(191, 219, 254, 0.75);
+  color: var(--steel);
 }
 
 .cutscene__kicker-index {
   letter-spacing: 0.14em;
-  color: #60a5fa;
+  color: var(--blue);
 }
 
 .cutscene__kicker-rule {
   width: 26px;
   height: 1px;
-  background: linear-gradient(90deg, rgba(96, 165, 250, 0.2), rgba(96, 165, 250, 0.9));
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.15), rgba(37, 99, 235, 0.85));
 }
 
 .cutscene__kicker-wrap {
@@ -568,7 +571,7 @@ html.scroll-locked body {
   grid-area: 1 / 1;
   padding-left: 0.28em;
   white-space: nowrap;
-  color: rgba(219, 234, 254, 0.9);
+  color: var(--silver);
 }
 
 .cutscene__words {
@@ -589,8 +592,8 @@ html.scroll-locked body {
   line-height: 0.95;
   letter-spacing: 0.045em;
   white-space: nowrap;
-  color: #f8fbff;
-  background: linear-gradient(180deg, #ffffff 8%, #d8e9ff 48%, #8db9ff 100%);
+  color: var(--ink);
+  background: linear-gradient(178deg, #0b1728 8%, #16325a 46%, #2563eb 96%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -615,7 +618,7 @@ html.scroll-locked body {
   max-width: 52ch;
   font-size: clamp(0.78rem, 0.95vw, 0.94rem);
   line-height: 1.55;
-  color: rgba(203, 222, 247, 0.72);
+  color: rgba(34, 54, 78, 0.68);
   text-wrap: balance;
 }
 
@@ -646,7 +649,7 @@ html.scroll-locked body {
   font-size: clamp(0.48rem, 0.55vw, 0.56rem);
   letter-spacing: 0.2em;
   line-height: 1.5;
-  color: rgba(148, 184, 222, 0.62);
+  color: rgba(34, 54, 78, 0.56);
 }
 
 .cutscene__credit-dot {
@@ -664,7 +667,7 @@ html.scroll-locked body {
 .cutscene__stat-label {
   font-size: clamp(0.48rem, 0.55vw, 0.56rem);
   letter-spacing: 0.2em;
-  color: rgba(148, 184, 222, 0.62);
+  color: rgba(34, 54, 78, 0.56);
 }
 
 .cutscene__stat-value {
@@ -673,20 +676,21 @@ html.scroll-locked body {
   line-height: 1;
   letter-spacing: 0.05em;
   text-align: right;
-  color: #f4f9ff;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 
 .cutscene__stat-total {
   margin-left: 2px;
   font-size: 0.62em;
-  color: rgba(96, 165, 250, 0.9);
+  color: var(--blue);
 }
 
 .cutscene__progress {
   position: relative;
-  height: 1px;
-  background: rgba(147, 197, 253, 0.18);
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(15, 40, 68, 0.1);
 }
 
 .cutscene__progress-fill {
@@ -694,8 +698,8 @@ html.scroll-locked body {
   inset: 0;
   display: block;
   transform-origin: left center;
-  background: linear-gradient(90deg, rgba(96, 165, 250, 0.65), #7dd3fc 55%, #ffffff 100%);
-  box-shadow: 0 0 12px rgba(96, 165, 250, 0.75);
+  background: linear-gradient(90deg, #2563eb 0%, #0d9488 28%, #7a5ce6 56%, #e0614c 82%, #c7881c 100%);
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.32);
   will-change: transform;
 }
 
@@ -703,13 +707,13 @@ html.scroll-locked body {
   position: absolute;
   top: 50%;
   width: 1px;
-  height: 7px;
-  margin-top: -3px;
-  background: rgba(191, 219, 254, 0.3);
+  height: 8px;
+  margin-top: -4px;
+  background: rgba(15, 40, 68, 0.24);
 }
 
 .cutscene__progress-mark--reveal {
-  background: rgba(125, 211, 252, 0.8);
+  background: var(--blue);
 }
 
 /* ---- aperture rim ------------------------------------------------------- */
@@ -723,12 +727,14 @@ html.scroll-locked body {
   height: 0;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 1.5px solid rgba(240, 249, 255, 0.95);
+  border: 1.5px solid rgba(37, 99, 235, 0.5);
   box-shadow:
-    0 0 0 1px rgba(125, 211, 252, 0.65),
-    0 0 24px 5px rgba(96, 165, 250, 0.8),
-    0 0 90px 26px rgba(37, 99, 235, 0.5),
-    inset 0 0 36px 6px rgba(191, 219, 254, 0.5);
+    0 0 0 3px rgba(255, 255, 255, 0.92),
+    0 0 0 4.5px rgba(37, 99, 235, 0.2),
+    0 12px 36px 10px rgba(37, 99, 235, 0.26),
+    0 0 96px 30px rgba(122, 92, 230, 0.2),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.85),
+    inset 0 0 34px 6px rgba(37, 99, 235, 0.22);
   opacity: 0;
   pointer-events: none;
   will-change: width, height, opacity;
@@ -738,7 +744,12 @@ html.scroll-locked body {
 
 .cutscene.is-reduced .cutscene__world {
   background:
-    radial-gradient(88% 82% at 50% 50%, #0c1f3a 0%, #071426 46%, #030912 100%);
+    radial-gradient(54% 48% at 20% 18%, rgba(37, 99, 235, 0.17), transparent 70%),
+    radial-gradient(48% 44% at 82% 22%, rgba(122, 92, 230, 0.15), transparent 70%),
+    radial-gradient(52% 46% at 80% 82%, rgba(13, 148, 136, 0.14), transparent 70%),
+    radial-gradient(46% 42% at 18% 82%, rgba(224, 97, 76, 0.12), transparent 70%),
+    radial-gradient(40% 36% at 52% 52%, rgba(199, 136, 28, 0.07), transparent 72%),
+    linear-gradient(180deg, #fbfdff 0%, #eef4fc 55%, #e2ecf9 100%);
   animation: none;
 }
 
@@ -751,12 +762,12 @@ html.scroll-locked body {
   justify-content: center;
   gap: 14px;
   text-align: center;
-  color: #dbeafe;
+  color: var(--ink);
 }
 
 .cutscene__static svg {
-  color: #93c5fd;
-  filter: drop-shadow(0 0 22px rgba(59, 130, 246, 0.55));
+  color: var(--blue);
+  filter: drop-shadow(0 8px 22px rgba(37, 99, 235, 0.35));
 }
 
 .cutscene__static-title {
@@ -765,7 +776,7 @@ html.scroll-locked body {
   font-weight: 600;
   letter-spacing: 0.2em;
   line-height: 1;
-  color: #f8fbff;
+  color: var(--ink);
 }
 
 .cutscene__static-sub {
@@ -774,7 +785,7 @@ html.scroll-locked body {
   font-size: clamp(0.58rem, 0.8vw, 0.72rem);
   letter-spacing: 0.4em;
   text-transform: uppercase;
-  color: #7dd3fc;
+  color: var(--blue);
 }
 
 /* ---- responsive cutscene layouts --------------------------------------- */

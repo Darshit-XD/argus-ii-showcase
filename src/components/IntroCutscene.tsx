@@ -181,7 +181,7 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
 
       // ---- kinetic typography fades out as the iris takes over -------------
       if (copyRef.current) {
-        const copyFade = 1 - smooth01(0.2, 0.5, revealP);
+        const copyFade = 1 - smooth01(0.06, 0.3, revealP);
         copyRef.current.style.opacity = copyFade >= 0.999 ? '' : copyFade.toFixed(3);
       }
 
