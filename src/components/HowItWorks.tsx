@@ -59,12 +59,12 @@ const STEPS: Step[] = [
   },
   {
     num: '06',
-    tag: 'BEFORE & WITH ARGUS II',
+    tag: 'BEFORE & THE ARRAY',
     short: 'COMPARE',
-    title: 'From a narrow tunnel to a clearer view.',
+    title: 'A narrow tunnel — and the electrode array.',
     copy:
-      'Retinitis pigmentosa gradually degrades the light-sensing photoreceptors. Before Argus II, awareness of a scene is often reduced to a constricted, blurred tunnel. With the system, the camera and electrode array bypass those lost cells to stimulate the retina directly — the brain perceives a clearer, more defined scene of light, shape and contrast.',
-    note: 'RP-affected → clearer vision · illustrative comparison',
+      'Retinitis pigmentosa gradually degrades the light-sensing photoreceptors, narrowing awareness of a scene to a constricted, blurred tunnel. Argus II does not restore natural sight: the camera and the 60-electrode epiretinal array bypass those lost cells, delivering patterned pulses that the brain interprets as points of light — phosphenes. The panel shows the array itself: a 6 × 10 grid of platinum contacts on an amber polyimide film.',
+    note: 'RP-affected vision → 6 × 10 electrode array · illustrative',
   },
 ];
 
@@ -128,7 +128,7 @@ export function HowItWorks() {
             </div>
             <p className="how__lead">
               Six stages turn light into patterned stimulation — plus an illustrative look at
-              RP-affected vision before and with Argus II.
+              RP-affected vision beside the 6 × 10 electrode array.
             </p>
           </header>
 

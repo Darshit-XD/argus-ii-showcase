@@ -6,12 +6,11 @@ export const CAMERA_FOV = 32;
 const TAN_HALF_FOV = Math.tan((CAMERA_FOV * Math.PI) / 360);
 export const COMPACT_BREAKPOINT = 960;
 
-/** Pivot of the closing 360° overview: centre of the glasses at the closing pose. */
-const CLOSING_PIVOT: V3 = [0.32, 0.19, -1.59];
-const _pivot = new THREE.Vector3(...CLOSING_PIVOT);
+/** Resting camera direction (radians) of the closing 360° overview. */
+export const CLOSING_VIEW = { az: -0.24, el: -0.02 } as const;
+
+const _pivot = new THREE.Vector3();
 const _camOff = new THREE.Vector3();
-const _tgtOff = new THREE.Vector3();
-const _overviewYaw = new THREE.Quaternion();
 const _overviewTilt = new THREE.Quaternion();
 const _viewDir = new THREE.Vector3();
 const _rightAxis = new THREE.Vector3();
@@ -98,11 +97,14 @@ export interface BuiltPose {
   pos: THREE.Vector3;
   target: THREE.Vector3;
   distance: number;
+  /** visible world width / height at the target plane */
+  visibleWidth: number;
+  visibleHeight: number;
 }
 
 const tmpOffset = new THREE.Vector3();
 
-export function buildPose(spec: PoseSpec, aspect: number, compact: boolean): BuiltPose {
+function resolveFraming(spec: PoseSpec, aspect: number, compact: boolean, liftOverride?: number) {
   // Portrait-shaped compact poses fill the screen width, which overwhelms a
   // short landscape phone. Ease them back on wide compact viewports, except
   // for DOM-measured model slots (marked with shiftMobile) that frame themselves.
@@ -116,9 +118,9 @@ export function buildPose(spec: PoseSpec, aspect: number, compact: boolean): Bui
     ? (hasLandscapeFrame ? spec.landscapeFill! : spec.fillMobile * aspectFit)
     : spec.fillDesktop;
   const shiftFrac = compact ? (spec.shiftMobile ?? 0) : (spec.shiftDesktop ?? 0);
-  const liftFrac = compact
+  const liftFrac = liftOverride ?? (compact
     ? (hasLandscapeFrame && spec.landscapeLift !== undefined ? spec.landscapeLift : (spec.liftMobile ?? 0.07))
-    : (spec.liftDesktop ?? 0);
+    : (spec.liftDesktop ?? 0));
 
   const desiredWidth = spec.objectWidth / fill;
   const distance = desiredWidth / (2 * TAN_HALF_FOV * aspect);
@@ -130,7 +132,16 @@ export function buildPose(spec: PoseSpec, aspect: number, compact: boolean): Bui
     spec.target[1] - liftFrac * visibleHeight,
     spec.target[2],
   );
+  return { distance, visibleWidth, visibleHeight, axisTarget };
+}
 
+export function buildPose(
+  spec: PoseSpec,
+  aspect: number,
+  compact: boolean,
+  liftOverride?: number,
+): BuiltPose {
+  const { distance, visibleWidth, visibleHeight, axisTarget } = resolveFraming(spec, aspect, compact, liftOverride);
   const cosEl = Math.cos(spec.el);
   tmpOffset.set(Math.sin(spec.az) * cosEl * distance, Math.sin(spec.el) * distance, Math.cos(spec.az) * cosEl * distance);
 
@@ -138,7 +149,32 @@ export function buildPose(spec: PoseSpec, aspect: number, compact: boolean): Bui
     pos: axisTarget.clone().add(tmpOffset),
     target: axisTarget,
     distance,
+    visibleWidth,
+    visibleHeight,
   };
+}
+
+let frameKey = '';
+let frameVal = { visibleWidth: 0, distance: 0 };
+
+function closingFrame(compact: boolean, aspect: number) {
+  const key = `${compact ? 'c' : 'd'}|${aspect.toFixed(4)}`;
+  if (key !== frameKey) {
+    frameKey = key;
+    const pose = buildPose(buildPoseBook(compact).final, aspect, compact);
+    frameVal = { visibleWidth: pose.visibleWidth, distance: pose.distance };
+  }
+  return frameVal;
+}
+
+/** Visible world width of the closing resting frame (maps the showcase layout from px). */
+export function closingVisibleWidth(compact: boolean, aspect: number) {
+  return closingFrame(compact, aspect).visibleWidth;
+}
+
+/** Resting camera distance of the closing frame (for the showcase plane at the pivot). */
+export function closingDistance(compact: boolean, aspect: number) {
+  return closingFrame(compact, aspect).distance;
 }
 
 /* ------------------------------------------------------------------ */
@@ -366,20 +402,23 @@ export function buildPoseBook(compact: boolean): PoseBook {
     liftMobile: 0.04,
   };
 
+  // Closing showcase resting frame. The eye-level target sits at the orbit
+  // pivot (world origin); lift values are fallbacks — the live band centre is
+  // measured by `closingShowcase` and passed through `state.closingLift`.
   const final: PoseSpec = {
-    target: [0, 0.05, 0],
-    az: -0.27,
-    el: -0.035,
+    target: [0, 0, 0],
+    az: CLOSING_VIEW.az,
+    el: CLOSING_VIEW.el,
     objectWidth: compact ? 5.5 : 5.75,
     fillDesktop: 0.6,
-    // Slightly tighter than the other plates so the full 360° tumble keeps
-    // its temples inside narrow portrait screens.
+    // Slightly tighter than the other plates so the full 360° spin keeps the
+    // trio inside narrow portrait screens.
     fillMobile: 0.9,
     shiftDesktop: 0,
-    liftDesktop: 0.2,
-    liftMobile: 0.085,
+    liftDesktop: 0.16,
+    liftMobile: 0.125,
     landscapeFill: 0.44,
-    landscapeLift: 0.16,
+    landscapeLift: 0.115,
   };
 
   return { hero, tech: [overview, cameraPose, vpuPose, telemetryPose, arrayPose], exploded, how, specs, details, final };
@@ -425,9 +464,12 @@ export function solveCamera(
     orbitAz: number;
     orbitEl: number;
     orbitRadiusScale: number;
-    /** closing 360° overview offsets (applied around the glasses’ centre) */
+    /** closing overview yaw (spins each showcased component around its own axis) */
     overviewAz: number;
+    /** closing overview tilt (orbits the camera around the pivot on its right axis) */
     overviewEl: number;
+    /** measured closing band centre override for the resting frame's lift */
+    closingLift?: number;
     time: number;
     idleOrbit: boolean;
     reducedMotion: boolean;
@@ -474,7 +516,13 @@ export function solveCamera(
     // (explodedEnter 0.55 → 0.99) so the flip from the last tech shot is seamless.
     const enter = smoothstep(0.55, 0.99, state.explodedEnter);
     const tech4 = buildPose(book.tech[4], aspect, compact);
-    const orbitPose: BuiltPose = { pos: _p1, target: orbitBase.target, distance: radius };
+    const orbitPose: BuiltPose = {
+      pos: _p1,
+      target: orbitBase.target,
+      distance: radius,
+      visibleWidth: orbitBase.visibleWidth,
+      visibleHeight: orbitBase.visibleHeight,
+    };
     mixPose(out, tech4, orbitPose, enter);
 
     if (state.explodedEnter >= 0.995) {
@@ -487,29 +535,26 @@ export function solveCamera(
   }
 
   if (zone === 'details') {
-    const fin = buildPose(book.final, aspect, compact);
+    const fin = buildPose(book.final, aspect, compact, state.closingLift);
 
     if (state.finalEnter >= 0.995) {
       // ---- closing 360° overview ------------------------------------------
-      // Rigidly rotate camera and aim point around the glasses' centre so the
-      // resting frame (azimuth/elevation = 0) is the hand-off framing exactly.
-      // Any accumulated yaw (idle turntable spin + cursor drags) swings the
-      // camera all the way around while the subject stays put on screen.
+      // The components spin themselves around their own axes (overviewAz in
+      // Scene.tsx); the camera only tilts here. It orbits the resting optical
+      // axis point (the pivot the constellation is built around) on its right
+      // axis so the elevation drag lifts / lowers the viewpoint while the
+      // band-centred composition stays put.
+      _pivot.copy(fin.target);
       _camOff.copy(fin.pos).sub(_pivot);
-      _tgtOff.copy(fin.target).sub(_pivot);
-      _overviewYaw.setFromAxisAngle(WORLD_UP, state.overviewAz);
-      _camOff.applyQuaternion(_overviewYaw);
-      _tgtOff.applyQuaternion(_overviewYaw);
-      _viewDir.copy(_tgtOff).sub(_camOff).normalize();
+      _viewDir.copy(_camOff).negate().normalize();
       _rightAxis.crossVectors(_viewDir, WORLD_UP);
       if (_rightAxis.lengthSq() > 1e-6) {
         _rightAxis.normalize();
         _overviewTilt.setFromAxisAngle(_rightAxis, -state.overviewEl);
         _camOff.applyQuaternion(_overviewTilt);
-        _tgtOff.applyQuaternion(_overviewTilt);
       }
       out.pos.copy(_pivot).add(_camOff);
-      out.target.copy(_pivot).add(_tgtOff);
+      out.target.copy(_pivot);
       out.orbit = true;
       return out;
     }

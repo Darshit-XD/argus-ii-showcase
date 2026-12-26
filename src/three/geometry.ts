@@ -228,27 +228,56 @@ export function makeElectrodeGlowTexture() {
   return tex;
 }
 
-/** A single punched speaker perforation: dark bore with a faint machined lip. */
+/** A single punched speaker perforation: deep bore, machined lip on the lit
+ *  lower-right edge, an inner shadow on the upper-left and a soft seat halo. */
 export function makeSpeakerHoleTexture() {
-  const size = 128;
+  const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const c = size / 2;
-  const g = ctx.createRadialGradient(c, c, 0, c, c, c);
-  g.addColorStop(0, 'rgba(2, 5, 9, 1)');
-  g.addColorStop(0.36, 'rgba(4, 8, 13, 1)');
-  g.addColorStop(0.52, 'rgba(9, 15, 23, 0.98)');
-  g.addColorStop(0.6, 'rgba(88, 110, 138, 0.62)');
-  g.addColorStop(0.72, 'rgba(34, 48, 66, 0.35)');
-  g.addColorStop(0.88, 'rgba(10, 16, 26, 0)');
-  g.addColorStop(1, 'rgba(10, 16, 26, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
+
+  // seat halo around the bore
+  const halo = ctx.createRadialGradient(c, c, c * 0.5, c, c, c);
+  halo.addColorStop(0, 'rgba(1, 4, 8, 0.9)');
+  halo.addColorStop(0.62, 'rgba(1, 4, 8, 0.6)');
+  halo.addColorStop(1, 'rgba(1, 4, 8, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(c, c, c, 0, Math.PI * 2);
+  ctx.fill();
+
+  // deep bore
+  const bore = ctx.createRadialGradient(c * 0.92, c * 0.9, 0, c, c, c * 0.66);
+  bore.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  bore.addColorStop(0.66, 'rgba(2, 5, 9, 1)');
+  bore.addColorStop(0.84, 'rgba(8, 13, 20, 1)');
+  bore.addColorStop(0.95, 'rgba(36, 52, 72, 1)');
+  bore.addColorStop(1, 'rgba(86, 110, 140, 0.92)');
+  ctx.fillStyle = bore;
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.66, 0, Math.PI * 2);
+  ctx.fill();
+
+  // machined lip catching light on the lower right
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(186, 208, 236, 0.72)';
+  ctx.lineWidth = size * 0.048;
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.63, Math.PI * 0.12, Math.PI * 0.54);
+  ctx.stroke();
+
+  // inner shade on the upper left
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+  ctx.lineWidth = size * 0.052;
+  ctx.beginPath();
+  ctx.arc(c, c, c * 0.62, Math.PI * 1.06, Math.PI * 1.5);
+  ctx.stroke();
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -256,86 +285,168 @@ const DISPLAY_FONT = '"Manrope Variable", "Manrope", "Segoe UI", sans-serif';
 const MONO_FONT = '"IBM Plex Mono", "Consolas", monospace';
 
 export function makeVpuLabelTexture() {
+  // 2× supersampled artwork: the label is viewed large on the tech chapter
+  // plate, so the wordmark and microtype are drawn at 2048 × 1280 and filtered
+  // down with anisotropic sampling.
+  const w = 2048;
+  const h = 1280;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+  ctx.scale(2, 2);
+  ctx.textBaseline = 'alphabetic';
+
+  const ls = (px: string) => {
+    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = px;
+  };
+
+  // emblem: cobalt reticle mark
+  ctx.strokeStyle = 'rgba(120, 176, 255, 0.92)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(58, 54, 10.5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(120, 176, 255, 0.96)';
+  ctx.beginPath();
+  ctx.arc(58, 54, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // top micro line
+  ctx.fillStyle = 'rgba(164, 186, 212, 0.72)';
+  ctx.font = `500 23px ${MONO_FONT}`;
+  ls('5px');
+  ctx.fillText('SECOND SIGHT MEDICAL PRODUCTS', 84, 62);
+
+  // wordmark
+  ctx.fillStyle = '#f6f9fd';
+  ctx.font = `700 136px ${DISPLAY_FONT}`;
+  ls('9px');
+  ctx.fillText('ARGUS II', 44, 202);
+
+  // cobalt accent bar + soft gloss tick
+  ctx.fillStyle = 'rgba(104, 170, 255, 0.98)';
+  ctx.fillRect(50, 228, 132, 7);
+  ctx.fillStyle = 'rgba(246, 249, 253, 0.5)';
+  ctx.fillRect(194, 228, 22, 7);
+
+  ctx.fillStyle = 'rgba(212, 226, 242, 0.95)';
+  ctx.font = `500 35px ${MONO_FONT}`;
+  ls('8px');
+  ctx.fillText('VISUAL PROCESSING UNIT', 50, 284);
+
+  // hairline divider with bright lead-in
+  ctx.fillStyle = 'rgba(170, 194, 220, 0.2)';
+  ctx.fillRect(48, 326, 928, 2);
+  ctx.fillStyle = 'rgba(150, 190, 240, 0.5)';
+  ctx.fillRect(48, 326, 64, 2);
+
+  // left technical block
+  ctx.fillStyle = 'rgba(178, 198, 222, 0.82)';
+  ctx.font = `500 27px ${MONO_FONT}`;
+  ls('5px');
+  ctx.fillText('EXTERNAL UNIT  /  REV. II', 48, 386);
+  ctx.fillStyle = 'rgba(148, 170, 196, 0.62)';
+  ctx.font = `400 24px ${MONO_FONT}`;
+  ctx.fillText('WEARABLE VISUAL PROCESSOR', 48, 428);
+
+  // right technical block
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(178, 198, 222, 0.76)';
+  ctx.font = `500 25px ${MONO_FONT}`;
+  ctx.fillText('MODULE 02 / VPU', 976, 386);
+  ctx.fillStyle = 'rgba(148, 170, 196, 0.52)';
+  ctx.font = `400 22px ${MONO_FONT}`;
+  ctx.fillText('REV. II  ·  0202', 976, 428);
+  ctx.textAlign = 'left';
+
+  // micro detail rules
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = `rgba(170, 194, 220, ${0.18 - i * 0.035})`;
+    ctx.fillRect(48, 472 + i * 22, 268 - i * 62, 4);
+  }
+  // tiny calibration ticks next to the rules
+  ctx.fillStyle = 'rgba(140, 168, 200, 0.28)';
+  for (let i = 0; i < 9; i++) {
+    ctx.fillRect(48 + i * 22, 478 + 44, 2, i % 3 === 0 ? 12 : 7);
+  }
+
+  // serial barcode block, lower right
+  const bars = [3, 7, 4, 9, 2, 6, 8, 3, 5, 10, 4, 7, 2, 8, 5, 3];
+  let bx = 976;
+  for (let i = bars.length - 1; i >= 0; i--) {
+    const bw = bars[i] >= 7 ? 6 : 3;
+    ctx.fillStyle = `rgba(190, 212, 236, ${i % 3 === 0 ? 0.5 : 0.34})`;
+    ctx.fillRect(bx - bw, 502, bw, 54);
+    bx -= bw + (bars[i] % 3 === 0 ? 7 : 4);
+  }
+  ctx.fillStyle = 'rgba(158, 182, 208, 0.5)';
+  ctx.font = `400 20px ${MONO_FONT}`;
+  ctx.textAlign = 'right';
+  ls('4px');
+  ctx.fillText('S/N  02 / VPU-II', 976, 584);
+  ctx.textAlign = 'left';
+
+  // footer
+  ctx.fillStyle = 'rgba(148, 170, 196, 0.55)';
+  ctx.font = `400 22px ${MONO_FONT}`;
+  ls('4px');
+  ctx.fillText('BODY-WORN VISUAL PROCESSING UNIT', 48, 618);
+
+  // fine inner rule framing the printed area
+  ctx.strokeStyle = 'rgba(170, 200, 236, 0.14)';
+  ctx.lineWidth = 1.4;
+  const r = 22;
+  const x0 = 26;
+  const y0 = 22;
+  const x1 = 998;
+  const y1 = 634;
+  ctx.beginPath();
+  ctx.moveTo(x0 + r, y0);
+  ctx.arcTo(x1, y0, x1, y1, r);
+  ctx.arcTo(x1, y1, x0, y1, r);
+  ctx.arcTo(x0, y1, x0, y0, r);
+  ctx.arcTo(x0, y0, x1, y0, r);
+  ctx.closePath();
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 16;
+  return tex;
+}
+
+/** Small identification plate printed on the rear housing above the belt clip. */
+export function makeVpuRearLabelTexture() {
   const w = 1024;
-  const h = 640;
+  const h = 232;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, w, h);
   ctx.textBaseline = 'alphabetic';
+  const ls = (px: string) => {
+    if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = px;
+  };
 
-  // top micro line
-  ctx.fillStyle = 'rgba(156, 178, 204, 0.62)';
-  ctx.font = `400 24px ${MONO_FONT}`;
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '5px';
-  ctx.fillText('SECOND SIGHT MEDICAL PRODUCTS', 48, 62);
+  ctx.fillStyle = 'rgba(206, 220, 236, 0.86)';
+  ctx.font = `700 84px ${DISPLAY_FONT}`;
+  ls('6px');
+  ctx.fillText('ARGUS II', 30, 100);
 
-  // wordmark
-  ctx.fillStyle = '#f4f8fd';
-  ctx.font = `700 132px ${DISPLAY_FONT}`;
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '8px';
-  ctx.fillText('ARGUS II', 44, 196);
+  ctx.fillStyle = 'rgba(104, 170, 255, 0.9)';
+  ctx.fillRect(34, 118, 62, 5);
 
-  // cobalt accent
-  ctx.fillStyle = 'rgba(104, 170, 255, 0.96)';
-  ctx.fillRect(50, 222, 118, 6);
-
-  ctx.fillStyle = 'rgba(206, 222, 240, 0.92)';
+  ctx.fillStyle = 'rgba(170, 190, 214, 0.72)';
   ctx.font = `500 34px ${MONO_FONT}`;
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '8px';
-  ctx.fillText('VISUAL PROCESSING UNIT', 50, 276);
+  ls('5px');
+  ctx.fillText('VISUAL PROCESSING UNIT', 330, 96);
 
-  // hairline divider
-  ctx.fillStyle = 'rgba(170, 194, 220, 0.22)';
-  ctx.fillRect(48, 322, 928, 2);
-
-  // left technical block
-  ctx.fillStyle = 'rgba(168, 190, 214, 0.74)';
-  ctx.font = `500 26px ${MONO_FONT}`;
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '5px';
-  ctx.fillText('EXTERNAL UNIT  /  REV. II', 48, 382);
-  ctx.fillStyle = 'rgba(140, 164, 190, 0.55)';
-  ctx.font = `400 24px ${MONO_FONT}`;
-  ctx.fillText('WEARABLE VISUAL PROCESSOR', 48, 424);
-
-  // right technical block
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(168, 190, 214, 0.66)';
-  ctx.font = `500 24px ${MONO_FONT}`;
-  ctx.fillText('MODULE 02 / VPU', 976, 382);
-  ctx.fillStyle = 'rgba(140, 164, 190, 0.46)';
-  ctx.font = `400 22px ${MONO_FONT}`;
-  ctx.fillText('REV. II  ·  0202', 976, 424);
-  ctx.textAlign = 'left';
-
-  // faint micro detail lines
-  ctx.fillStyle = 'rgba(170, 194, 220, 0.14)';
-  for (let i = 0; i < 3; i++) {
-    ctx.fillRect(48, 468 + i * 20, 250 - i * 56, 3);
-  }
-
-  // decorative serial bars, lower right
-  const bars = [3, 7, 4, 9, 2, 6, 8, 3, 5, 10, 4, 7, 2, 8, 5, 3];
-  let bx = 976;
-  ctx.fillStyle = 'rgba(186, 208, 232, 0.34)';
-  for (let i = bars.length - 1; i >= 0; i--) {
-    const bw = bars[i] >= 7 ? 6 : 3;
-    ctx.fillRect(bx - bw, 548, bw, 48);
-    bx -= bw + (bars[i] % 3 === 0 ? 7 : 4);
-  }
-  ctx.fillStyle = 'rgba(150, 174, 200, 0.42)';
-  ctx.font = `400 20px ${MONO_FONT}`;
-  ctx.textAlign = 'right';
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '4px';
-  ctx.fillText('02 / VPU-II', 976, 626);
-  ctx.textAlign = 'left';
-
-  // footer
-  ctx.fillStyle = 'rgba(140, 164, 190, 0.48)';
-  ctx.font = `400 22px ${MONO_FONT}`;
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '4px';
-  ctx.fillText('BODY-WORN VISUAL PROCESSING UNIT', 48, 604);
+  ctx.fillStyle = 'rgba(148, 170, 196, 0.56)';
+  ctx.font = `400 29px ${MONO_FONT}`;
+  ctx.fillText('SECOND SIGHT MEDICAL PRODUCTS  ·  MODEL VPU-II', 32, 182);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -770,6 +881,63 @@ export const materials = {
     metalness: 1,
     roughness: 0.24,
     envMapIntensity: 1.15,
+  }),
+
+  // ---- dedicated VPU finish: bead-blasted midnight graphite body, satin
+  // titanium bumper, obsidian cover glass and a softer rubberised deck ----
+  vpuBody: new THREE.MeshPhysicalMaterial({
+    color: '#1a2430',
+    metalness: 0.84,
+    roughness: 0.38,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.8,
+  }),
+  vpuBodyDeep: new THREE.MeshPhysicalMaterial({
+    color: '#0b1119',
+    metalness: 0.7,
+    roughness: 0.44,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.4,
+    envMapIntensity: 0.66,
+  }),
+  vpuBezel: new THREE.MeshPhysicalMaterial({
+    color: '#c9d4e0',
+    metalness: 1,
+    roughness: 0.2,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 1.3,
+  }),
+  vpuChamfer: new THREE.MeshPhysicalMaterial({
+    color: '#e6eef7',
+    metalness: 1,
+    roughness: 0.12,
+    envMapIntensity: 1.55,
+  }),
+  vpuDeck: new THREE.MeshPhysicalMaterial({
+    color: '#222d3a',
+    metalness: 0.82,
+    roughness: 0.4,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.34,
+    envMapIntensity: 0.76,
+  }),
+  vpuGlass: new THREE.MeshPhysicalMaterial({
+    color: '#040a12',
+    metalness: 0.32,
+    roughness: 0.06,
+    clearcoat: 1,
+    clearcoatRoughness: 0.035,
+    envMapIntensity: 1.25,
+  }),
+  vpuKey: new THREE.MeshPhysicalMaterial({
+    color: '#4a5a6e',
+    metalness: 1,
+    roughness: 0.3,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 1.0,
   }),
 
   // ---- dedicated Argus II eyewear materials: polished obsidian acetate,

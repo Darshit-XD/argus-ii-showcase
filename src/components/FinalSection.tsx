@@ -105,7 +105,7 @@ export function FinalSection() {
           data-overview-orbit
           role="group"
           aria-roledescription="3D viewer"
-          aria-label="360-degree view of the Argus II glasses. Drag horizontally to rotate, drag vertically to tilt, or use the arrow keys to rotate. Press Home to reset the view."
+          aria-label="360-degree view of the Argus II system: the glasses, the body-worn video processing unit and the 60-electrode retinal implant. Drag horizontally to rotate, drag vertically to tilt, or use the arrow keys to rotate. Press Home to reset the view."
           tabIndex={live ? 0 : -1}
           onKeyDown={onStageKeyDown}
         >

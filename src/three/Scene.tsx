@@ -14,6 +14,7 @@ import {
 } from './energyArcs';
 import {
   CAMERA_FOV,
+  CLOSING_VIEW,
   COMPACT_BREAKPOINT,
   buildPoseBook,
   getLayout,
@@ -23,6 +24,13 @@ import {
   type CameraSolution,
   type PoseBook,
 } from './camera';
+import {
+  CLOSING_CENTRE,
+  CLOSING_NATIVE,
+  closingShowcase,
+  type ClosingPart,
+  type ClosingPlan,
+} from './closingShowcase';
 import { ArgusGlasses } from './ArgusGlasses';
 import { ProcessingUnit } from './ProcessingUnit';
 import { RetinalImplant } from './RetinalImplant';
@@ -81,6 +89,25 @@ const makeSolution = (): CameraSolution => ({
   orbitBaseElevation: 0.1,
 });
 
+/**
+ * Shared, throttled closing-showcase plan: the rig and the model assembly read
+ * the same measured layout, and the DOM lock-up is only re-measured a few
+ * times a second instead of on every frame.
+ */
+let planCache: ClosingPlan | null = null;
+let planKey = '';
+let planAt = -Infinity;
+
+function closingPlanFor(vw: number, vh: number, time: number) {
+  const key = `${vw}|${vh}`;
+  if (!planCache || planKey !== key || time - planAt > 0.2 || time < planAt) {
+    planCache = closingShowcase(vw, vh);
+    planKey = key;
+    planAt = time;
+  }
+  return planCache;
+}
+
 function dampVec(current: THREE.Vector3, target: THREE.Vector3, lambda: number, dt: number) {
   const k = 1 - Math.exp(-lambda * dt);
   current.lerp(target, k);
@@ -113,9 +140,11 @@ function SceneRig() {
       orbit.reset = false;
     }
 
-    // Closing 360° overview: reset on entry, then turn slowly like a turntable
-    // until the visitor grabs it (the yaw is accumulated so there is no jump).
-    if (scene.zone === 'details' && scene.finalEnter >= 0.995) {
+    // Closing 360° overview: snap back to the front whenever the section is
+    // (re)entered until the visitor interacts, then turn slowly like a
+    // turntable once the lock-up is pinned. The accumulated yaw spins each
+    // showcased component around its own vertical axis (see ModelAssembly).
+    if (scene.zone === 'details') {
       if (overviewOrbit.reset) {
         overviewOrbit.azimuth = 0;
         overviewOrbit.elevation = 0;
@@ -123,7 +152,12 @@ function SceneRig() {
         overviewOrbit.lastInteraction = 0;
         overviewOrbit.reset = false;
       }
-      if (!scene.reducedMotion && overviewOrbit.lastInteraction === 0 && !overviewOrbit.dragging) {
+      if (
+        scene.finalEnter >= 0.995 &&
+        !scene.reducedMotion &&
+        overviewOrbit.lastInteraction === 0 &&
+        !overviewOrbit.dragging
+      ) {
         overviewOrbit.azimuth += dt * 0.15;
       }
     }
@@ -167,6 +201,10 @@ function SceneRig() {
         orbitRadiusScale: orbit.radiusScale,
         overviewAz: overviewOrbit.azimuth,
         overviewEl: overviewOrbit.elevation,
+        closingLift:
+          scene.zone === 'details'
+            ? closingPlanFor(size.width, size.height, state.clock.elapsedTime).lift
+            : undefined,
         time: state.clock.elapsedTime,
         idleOrbit,
         reducedMotion: scene.reducedMotion,
@@ -237,6 +275,56 @@ function buildCableGeometry(compact: boolean) {
 
   const curve = new THREE.CatmullRomCurve3([p0, p1, p2, p3, p4, port]);
   return new THREE.TubeGeometry(curve, 84, 0.034, 9, false);
+}
+
+/* ---- closing 360° showcase placement ---------------------------------- */
+
+const _clRootPos = new THREE.Vector3();
+const _clRootInv = new THREE.Quaternion();
+const _clRootQuat = new THREE.Quaternion();
+const _clSpinAxis = new THREE.Vector3(0, 1, 0);
+const _clCentre = new THREE.Vector3();
+const _clQuat = new THREE.Quaternion();
+const _clPos = new THREE.Vector3();
+const _clTargetQuat = new THREE.Quaternion();
+const _clIdentity = new THREE.Quaternion();
+
+/**
+ * Write a closing-showcase pose for `part` onto its group. The slot comes from
+ * the DOM-measured plan (world units around the orbit pivot), `appear` drives
+ * the staggered rise/scale-in, and the result is converted into the parent
+ * root's local frame so the hand-off from the detail shots stays continuous.
+ * With `fromIdentity` the pose blends in from the group's resting local
+ * transform (used by the glasses, which are already on stage).
+ */
+function placeClosingPart(
+  group: THREE.Object3D,
+  part: ClosingPart,
+  slot: { xW: number; yW: number; zW: number; wW: number; hW: number },
+  appear: number,
+  spin: number,
+  bob: number,
+  fromIdentity: boolean,
+) {
+  const native = CLOSING_NATIVE[part];
+  const centre = CLOSING_CENTRE[part];
+  const scale = (slot.hW / native.h) * (fromIdentity ? 1 : 0.84 + 0.16 * appear);
+  _clQuat.setFromAxisAngle(_clSpinAxis, spin);
+  _clCentre.set(centre[0], centre[1], centre[2]).multiplyScalar(scale).applyQuaternion(_clQuat);
+  _clPos.set(slot.xW, slot.yW, slot.zW).sub(_clCentre);
+  _clPos.y += bob - (fromIdentity ? 0 : (1 - appear) * 0.26);
+  _clPos.sub(_clRootPos).applyQuaternion(_clRootInv);
+  _clTargetQuat.copy(_clRootInv).multiply(_clQuat);
+
+  if (fromIdentity) {
+    group.position.copy(_clPos).multiplyScalar(appear);
+    group.quaternion.copy(_clIdentity).slerp(_clTargetQuat, appear);
+    group.scale.setScalar(lerp(1, scale, appear));
+  } else {
+    group.position.copy(_clPos);
+    group.quaternion.copy(_clTargetQuat);
+    group.scale.setScalar(scale);
+  }
 }
 
 function ModelAssembly() {
@@ -495,33 +583,72 @@ function ModelAssembly() {
 
       cableOpacity = clamp(1 - mix * 4.2, 0, 1);
     } else if (zone === 'details') {
-      // ---- detail gallery + closing shot ------------------------------------
+      // ---- detail gallery + closing 360° showcase --------------------------
       const f = clamp(scene.details * 4 - 0.5, 0, 3);
       const yaws = [0.025, 0.005, 0.03, 0.085];
       const i = Math.min(2, Math.floor(f));
       const yawBase = lerp(yaws[i], yaws[i + 1], smoothstep(0, 1, f - i));
       const fe = smoothstep(0, 0.9, scene.finalEnter);
-      const yaw = lerp(yawBase, -0.2, fe);
 
+      // The root settles upright in world space as the closing lock-up
+      // arrives; the trio's placement then lives in the measured plan below.
       r.position.set(
         Math.sin(idle * 0.22) * 0.03 * (1 - fe),
-        0.072 + Math.sin(idle * 0.7) * 0.024 + fe * 0.05,
+        lerp(0.072 + Math.sin(idle * 0.7) * 0.024, 0, fe),
         0,
       );
       r.rotation.set(
-        0.025 + py * 0.032 + Math.sin(idle * 0.36) * 0.008,
-        yaw + px * 0.05 + Math.sin(idle * 0.28) * 0.018,
-        Math.sin(idle * 0.4) * 0.006,
+        lerp(0.025 + py * 0.032 + Math.sin(idle * 0.36) * 0.008, 0, fe),
+        lerp(yawBase + px * 0.05 + Math.sin(idle * 0.28) * 0.018, 0, fe),
+        lerp(Math.sin(idle * 0.4) * 0.006, 0, fe),
       );
-      r.scale.setScalar(1.0);
+      r.scale.setScalar(1);
 
+      _clRootPos.copy(r.position);
+      _clRootQuat.setFromEuler(r.rotation);
+      _clRootInv.copy(_clRootQuat).invert();
+
+      const plan = closingPlanFor(size.width, size.height, t);
+      const spinBase = CLOSING_VIEW.az + overviewOrbit.azimuth;
+
+      // Glasses glide from the detail plate into their showcase slot.
+      const kg = smoothstep(0.02, 0.8, scene.finalEnter);
       g.visible = true;
-      g.position.set(0, 0, 0);
-      g.rotation.set(0, 0, 0);
-      g.scale.setScalar(1);
+      placeClosingPart(
+        g,
+        'glasses',
+        plan.items.glasses,
+        kg,
+        spinBase,
+        Math.sin(idle * 0.6) * 0.012 * kg,
+        true,
+      );
 
-      v.visible = false;
-      im.visible = false;
+      // VPU and implant rise and turn into place, staggered behind the glasses.
+      const kv = smoothstep(0.24, 0.9, scene.finalEnter);
+      v.visible = kv > 0.004;
+      placeClosingPart(
+        v,
+        'vpu',
+        plan.items.vpu,
+        kv,
+        spinBase + (1 - kv) * 0.75,
+        Math.sin(idle * 0.62 + 1.4) * 0.014 * kv,
+        false,
+      );
+
+      const ki = smoothstep(0.36, 0.985, scene.finalEnter);
+      im.visible = ki > 0.004;
+      placeClosingPart(
+        im,
+        'implant',
+        plan.items.implant,
+        ki,
+        spinBase - (1 - ki) * 0.6,
+        Math.sin(idle * 0.58 + 2.9) * 0.014 * ki,
+        false,
+      );
+
       tm.visible = false;
       cableOpacity = 0;
     }
@@ -598,7 +725,11 @@ function GlowLayer() {
       arrW = m * 0.16;
     } else if (zone === 'details') {
       const f = clamp(scene.details * 4 - 0.5, 0, 3);
-      camW = bell(f, 2, 0.5) * 0.6 + bell(f, 3, 0.46) * 0.24;
+      const closing = smoothstep(0.45, 0.985, scene.finalEnter);
+      camW = bell(f, 2, 0.5) * 0.6 + bell(f, 3, 0.46) * 0.24 + closing * 0.22;
+      vpuW = closing * 0.4;
+      arrW = closing * 0.52;
+      linkTarget = null;
     } else if (zone === 'how' || zone === 'specs') {
       camW = 0.3;
     }

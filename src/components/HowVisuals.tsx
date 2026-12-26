@@ -606,20 +606,6 @@ const VISION_BUILDINGS = [
   { x: 244, y: 92, w: 46, h: 60, tone: 0.3 },
 ];
 
-/** Deterministic luminance of the stylised street scene at (x, y), in 0..1. */
-function visionSceneLum(x: number, y: number) {
-  if (Math.hypot(x - 252, y - 56) < 25) return 1;
-  if (y >= 170) return 0.3;
-  if (y >= 152) return 0.44;
-  for (const b of VISION_BUILDINGS) {
-    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= 152) {
-      const litWindow = (Math.floor((x - b.x) / 9) + Math.floor((y - b.y) / 11)) % 3 === 0;
-      return b.tone + (litWindow ? 0.2 : 0);
-    }
-  }
-  return 0.86 - (y / 160) * 0.2;
-}
-
 function VisionStreet({ prefix }: { prefix: string }) {
   return (
     <>
@@ -699,55 +685,32 @@ function RpVisionScene() {
   );
 }
 
-interface ClearWindow {
+const ARRAY_COLS = 10;
+const ARRAY_ROWS = 6;
+
+interface ArrayContact {
   x: number;
   y: number;
-  w: number;
-  h: number;
-  lit: boolean;
+  b: number;
   key: string;
+  delay: string;
 }
 
-/** Same buildings as the "before" scene, with crisp facade, window grid and colour. */
-const CLEAR_BUILDINGS = VISION_BUILDINGS.map((b, i) => {
-  const facade = i % 3 === 0 ? 'url(#cv-bldg-a)' : i % 3 === 1 ? 'url(#cv-bldg-b)' : 'url(#cv-bldg-c)';
-  const cols = b.w >= 44 ? 3 : 2;
-  const winW = cols === 3 ? 7.4 : 8;
-  const gapX = (b.w - cols * winW) / (cols + 1);
-  const rowsN = Math.max(1, Math.floor((b.h - 14) / 14.4));
-  const winH = 8.2;
-  const windows: ClearWindow[] = [];
-  for (let r = 0; r < rowsN; r++) {
-    for (let c = 0; c < cols; c++) {
-      windows.push({
-        x: b.x + gapX + c * (winW + gapX),
-        y: b.y + 8 + r * 14.4,
-        w: winW,
-        h: winH,
-        lit: (r * 3 + c * 5 + i * 4) % 5 < 2,
-        key: `${i}-${r}-${c}`,
-      });
-    }
-  }
-  return { ...b, i, facade, windows };
-});
-
 /**
- * "With Argus II": the same street scene, now clear, sharp and vivid — sun,
- * sky, buildings with lit windows and a receding road — with a soft 6 × 10
- * lattice of glowing light points (the electrode layout) pulsing over it.
+ * "With Argus II": the electrode array itself — a 6 × 10 grid of 60 platinum
+ * contacts on an amber Kapton carrier film, each contact glowing as a point of
+ * patterned stimulation (phosphene). It depicts the electrode part rather than
+ * natural 20/20 sight.
  */
-function ClearVisionScene() {
-  const cols = 10;
-  const rows = 6;
-  const sparks: { x: number; y: number; b: number; key: string; delay: string }[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x = 42 + c * 26.2;
-      const y = 38 + r * 28.4;
-      const lum = visionSceneLum(x, y);
-      const b = Math.max(0, Math.min(1, (lum - 0.16) / 0.84));
-      sparks.push({
+function ElectrodeArrayScene() {
+  const contacts: ArrayContact[] = [];
+  for (let r = 0; r < ARRAY_ROWS; r++) {
+    for (let c = 0; c < ARRAY_COLS; c++) {
+      const x = 160 + (c - (ARRAY_COLS - 1) / 2) * 21.0;
+      const y = 103 + (r - (ARRAY_ROWS - 1) / 2) * 17.2;
+      const wave = 0.5 + 0.5 * Math.cos((c - 4.5) * 0.46 + (r - 2.5) * 0.26);
+      const b = 0.2 + 0.8 * Math.pow(wave, 1.25);
+      contacts.push({
         x,
         y,
         b,
@@ -756,178 +719,126 @@ function ClearVisionScene() {
       });
     }
   }
+  const columnX = Array.from(
+    { length: ARRAY_COLS },
+    (_, c) => 160 + (c - (ARRAY_COLS - 1) / 2) * 21.0,
+  );
 
   return (
     <svg
-      className="vision-scene vision-scene--clear"
+      className="vision-scene vision-scene--array"
       viewBox="0 0 320 220"
       preserveAspectRatio="xMidYMid slice"
       role="img"
-      aria-label="Illustrative simulation of clearer vision with Argus II: a bright, sharply defined street scene with a warm sun, blue sky, buildings with lit windows and a receding road, overlaid with a soft lattice of glowing light points."
+      aria-label="Illustrative close-up of the Argus II epiretinal electrode array: a 6 by 10 grid of 60 platinum contacts on an amber flexible film, each contact glowing as a point of patterned electrical stimulation."
     >
       <defs>
-        <linearGradient id="cv-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#57a6ec" />
-          <stop offset="0.46" stopColor="#9ad3fb" />
-          <stop offset="0.78" stopColor="#fde9c4" />
-          <stop offset="1" stopColor="#fff3d6" />
-        </linearGradient>
-        <radialGradient id="cv-sun" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#fffef5" />
-          <stop offset="0.3" stopColor="#fff1b8" stopOpacity="0.95" />
-          <stop offset="0.62" stopColor="#ffd684" stopOpacity="0.38" />
-          <stop offset="1" stopColor="#ffd684" stopOpacity="0" />
+        <radialGradient id="ea-bg" cx="50%" cy="36%" r="80%">
+          <stop offset="0" stopColor="#f8fbff" />
+          <stop offset="0.4" stopColor="#dfeeff" />
+          <stop offset="0.76" stopColor="#bcd6f8" />
+          <stop offset="1" stopColor="#9dc1f0" />
         </radialGradient>
-        <linearGradient id="cv-ground" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#d9e5f0" />
-          <stop offset="1" stopColor="#b7cbdf" />
+        <linearGradient id="ea-film" x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0" stopColor="#fce6ad" />
+          <stop offset="0.38" stopColor="#f5c975" />
+          <stop offset="0.76" stopColor="#e4a750" />
+          <stop offset="1" stopColor="#cb8738" />
         </linearGradient>
-        <linearGradient id="cv-road" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#829bb6" />
-          <stop offset="1" stopColor="#47617e" />
-        </linearGradient>
-        <linearGradient id="cv-bldg-a" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7191b2" />
-          <stop offset="1" stopColor="#3d5a79" />
-        </linearGradient>
-        <linearGradient id="cv-bldg-b" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#5b7c9c" />
-          <stop offset="1" stopColor="#2f4a68" />
-        </linearGradient>
-        <linearGradient id="cv-bldg-c" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#84a0bc" />
-          <stop offset="1" stopColor="#486785" />
-        </linearGradient>
-        <radialGradient id="cv-spark" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.32" stopColor="#fff3c8" stopOpacity="0.86" />
-          <stop offset="0.66" stopColor="#9bd7ff" stopOpacity="0.32" />
+        <radialGradient id="ea-sheen" cx="28%" cy="16%" r="74%">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.62" />
+          <stop offset="0.45" stopColor="#ffffff" stopOpacity="0.14" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="ea-shadow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#1e3a8a" stopOpacity="0.34" />
+          <stop offset="0.6" stopColor="#1e3a8a" stopOpacity="0.12" />
+          <stop offset="1" stopColor="#1e3a8a" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="ea-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.98" />
+          <stop offset="0.28" stopColor="#d3ebff" stopOpacity="0.86" />
+          <stop offset="0.58" stopColor="#60a5fa" stopOpacity="0.46" />
           <stop offset="1" stopColor="#2563eb" stopOpacity="0" />
         </radialGradient>
+        <radialGradient id="ea-contact" cx="35%" cy="30%" r="78%">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.38" stopColor="#eef5fb" />
+          <stop offset="0.74" stopColor="#b9cbdf" />
+          <stop offset="1" stopColor="#7b92ae" />
+        </radialGradient>
+        <linearGradient id="ea-scan" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id="ea-clip">
+          <rect x="48" y="46" width="224" height="114" rx="24" />
+        </clipPath>
       </defs>
 
-      {/* sky, clouds and sun */}
-      <rect width="320" height="220" fill="url(#cv-sky)" />
+      {/* luminous field + soft bokeh */}
+      <rect width="320" height="220" fill="url(#ea-bg)" />
+      <circle cx="52" cy="34" r="38" fill="#ffffff" opacity="0.34" />
+      <circle cx="268" cy="184" r="52" fill="#bfdbfe" opacity="0.5" />
       <g fill="#ffffff">
-        <ellipse cx="58" cy="36" rx="34" ry="8" opacity="0.72" />
-        <ellipse cx="82" cy="30" rx="20" ry="7" opacity="0.68" />
-        <ellipse cx="36" cy="41" rx="18" ry="5.5" opacity="0.6" />
-        <ellipse cx="178" cy="24" rx="26" ry="6" opacity="0.56" />
-        <ellipse cx="198" cy="20" rx="14" ry="5" opacity="0.5" />
-      </g>
-      <path
-        d="M150 52 q4 -4 8 0 q4 -4 8 0 M170 42 q3 -3 6 0 q3 -3 6 0"
-        fill="none"
-        stroke="#31506f"
-        strokeOpacity="0.5"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <circle cx="252" cy="52" r="58" fill="url(#cv-sun)" />
-
-      {/* distant skyline peeking between the nearer blocks */}
-      <g fill="#b6cde3" opacity="0.8">
-        <rect x="118" y="96" width="18" height="56" />
-        <rect x="206" y="102" width="22" height="50" />
-        <rect x="188" y="112" width="8" height="40" />
+        <circle cx="24" cy="28" r="1.3" opacity="0.8" />
+        <circle cx="292" cy="52" r="1.1" opacity="0.7" />
+        <circle cx="304" cy="128" r="1.5" opacity="0.55" />
+        <circle cx="20" cy="150" r="1.2" opacity="0.6" />
+        <circle cx="284" cy="24" r="0.9" opacity="0.65" />
       </g>
 
-      {/* crisp buildings */}
-      {CLEAR_BUILDINGS.map((b) => (
-        <g key={b.i}>
-          <rect x={b.x - 1.5} y={b.y - 2.5} width={b.w + 3} height="3.6" rx="1" fill="#2a4564" />
-          <rect x={b.x} y={b.y} width={b.w} height={b.h} fill={b.facade} />
-          {/* sunlit edge (sun sits to the right) */}
-          <rect x={b.x + b.w - 2} y={b.y} width="2" height={b.h} fill="#ffe4ad" opacity="0.5" />
-          {b.windows.map((w) => (
-            <g key={w.key}>
-              <rect
-                x={w.x}
-                y={w.y}
-                width={w.w}
-                height={w.h}
-                rx="1"
-                fill={w.lit ? '#ffe08a' : '#a9cdea'}
-                opacity={w.lit ? 0.96 : 0.78}
-              />
-              {w.lit ? (
-                <>
-                  <rect x={w.x + 1} y={w.y + 1} width={w.w / 2 - 1.2} height={w.h - 4} rx="0.6" fill="#fff6d4" opacity="0.8" />
-                  <rect x={w.x} y={w.y + w.h / 2} width={w.w} height="0.9" fill="#c98f2e" opacity="0.4" />
-                </>
-              ) : (
-                <rect x={w.x + 0.8} y={w.y + 0.8} width={w.w - 1.6} height="1.6" rx="0.5" fill="#e3f1fc" opacity="0.55" />
-              )}
-            </g>
-          ))}
-          {/* ground floor: lit shopfront or doorway */}
-          {b.i % 2 === 0 ? (
-            <g>
-              <rect x={b.x + 4} y={b.y + b.h - 15} width={b.w - 8} height="11" rx="1.2" fill="#1e3854" />
-              <rect x={b.x + 6} y={b.y + b.h - 13} width={b.w - 12} height="7" rx="0.8" fill="#ffd98a" opacity="0.92" />
-              <rect x={b.x + b.w / 2 - 0.5} y={b.y + b.h - 13} width="1.1" height="7" fill="#1e3854" opacity="0.7" />
-            </g>
-          ) : (
-            <g>
-              <rect x={b.x + 5} y={b.y + b.h - 15} width={b.w - 10} height="11" rx="1.2" fill="#1e3854" opacity="0.9" />
-              <rect x={b.x + b.w / 2 - 4.5} y={b.y + b.h - 13.5} width="9" height="11" rx="1" fill="#26425f" />
-              <rect x={b.x + b.w / 2 - 3.5} y={b.y + b.h - 12.5} width="3.2" height="4.5" rx="0.5" fill="#ffd98a" opacity="0.75" />
-            </g>
-          )}
-        </g>
-      ))}
+      {/* contact shadow under the flexible carrier */}
+      <ellipse cx="162" cy="168" rx="136" ry="20" fill="url(#ea-shadow)" />
 
-      {/* rooftop antenna on the tallest block */}
-      <path d="M76 70 V55 M72 61 H80" stroke="#2a4564" strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="76" cy="54" r="1.6" fill="#e0614c" />
-
-      {/* sunlit street tree */}
-      <rect x="296.6" y="128" width="2.8" height="24" rx="1.2" fill="#6b4a2f" />
-      <circle cx="298" cy="117" r="12" fill="#2f8f61" />
-      <circle cx="289" cy="126" r="9" fill="#3aa16f" />
-      <circle cx="305" cy="127" r="9" fill="#268059" />
-      <circle cx="295" cy="112" r="6" fill="#63cb92" opacity="0.85" />
-
-      {/* pavement and road in perspective */}
-      <rect y="152" width="320" height="68" fill="url(#cv-ground)" />
-      <path d="M126 154 H194 L320 220 H0 Z" fill="url(#cv-road)" />
-      <path d="M126 154 L0 220 M194 154 L320 220" stroke="#eef5fb" strokeWidth="2.2" opacity="0.72" />
-      <path
-        d="M160 164 V170 M160 177 V188 M160 196 V216"
-        stroke="#f8fbff"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        opacity="0.86"
-      />
-
-      {/* small car on the road */}
-      <g>
-        <ellipse cx="128" cy="188" rx="21" ry="3.4" fill="#0d1b2c" opacity="0.28" />
-        <rect x="110" y="175" width="36" height="11" rx="4.5" fill="#e0614c" />
-        <path d="M117 176 C119 168 126 167 136 168 L141 176 Z" fill="#e0614c" />
-        <path d="M120 175 C122 170 127 169.5 133 170 L136.5 175 Z" fill="#c9e6fb" />
-        <circle cx="118" cy="186" r="3.2" fill="#14263a" />
-        <circle cx="138" cy="186" r="3.2" fill="#14263a" />
-        <circle cx="118" cy="186" r="1.2" fill="#cbd5e1" />
-        <circle cx="138" cy="186" r="1.2" fill="#cbd5e1" />
+      {/* amber polyimide ribbon entering from the lower left */}
+      <g fill="none" strokeLinecap="round">
+        <path d="M64 140 C 44 152, 32 168, 8 186" stroke="#a86a25" strokeWidth="16" />
+        <path d="M64 140 C 44 152, 32 168, 8 186" stroke="#e6ac57" strokeWidth="11.5" />
+        {[0, 1, 2, 3].map((i) => (
+          <path
+            key={i}
+            d={`M60 ${136 + i * 2.2} C ${42 - i * 0.4} ${148 + i * 2.2}, ${30 - i * 0.6} ${164 + i * 2.4}, ${7 - i * 0.3} ${181 + i * 2.6}`}
+            stroke="#ffe3a6"
+            strokeWidth="0.9"
+            opacity="0.85"
+          />
+        ))}
       </g>
 
-      {/* sun glint */}
-      <path
-        d="M252 27 L254.1 49.9 L277 52 L254.1 54.1 L252 77 L249.9 54.1 L227 52 L249.9 49.9 Z"
-        fill="#fffbe6"
-        opacity="0.9"
-      />
+      {/* amber Kapton carrier film: edge thickness, face, sheen, guard ring */}
+      <rect x="48" y="49" width="224" height="114" rx="24" fill="#8a4f18" opacity="0.34" />
+      <rect x="48" y="46" width="224" height="114" rx="24" fill="url(#ea-film)" stroke="#a86a25" strokeWidth="1" />
+      <rect x="48" y="46" width="224" height="114" rx="24" fill="url(#ea-sheen)" />
+      <rect x="55" y="53" width="210" height="100" rx="18" fill="none" stroke="#9c6220" strokeOpacity="0.45" strokeWidth="0.8" />
 
-      {/* soft 6 × 10 phosphene lattice (electrode layout) */}
-      {sparks.map((d) => (
+      {/* fine gold column traces beneath the contacts */}
+      <g stroke="#a66a24" strokeOpacity="0.5" strokeWidth="0.8">
+        {columnX.map((x, i) => (
+          <line key={i} x1={x} y1="57" x2={x} y2="156" />
+        ))}
+      </g>
+
+      {/* slow activation sweep across the carrier */}
+      <g clipPath="url(#ea-clip)">
+        <rect className="ea-scan" x="-72" y="46" width="72" height="114" fill="url(#ea-scan)" />
+      </g>
+
+      {/* 60 platinum contacts, each pulsing as a point of patterned light */}
+      {contacts.map((d) => (
         <g key={d.key} className="phos-dot" style={{ ['--d' as string]: d.delay }}>
-          <circle cx={d.x} cy={d.y} r={2 + d.b * 4.6} fill="url(#cv-spark)" opacity={0.28 + d.b * 0.4} />
-          <circle cx={d.x} cy={d.y} r={0.8 + d.b * 1.2} fill="#ffffff" opacity={0.5 + d.b * 0.42} />
+          <circle cx={d.x} cy={d.y} r={7.4 + d.b * 7.2} fill="url(#ea-glow)" opacity={0.2 + d.b * 0.62} />
+          <circle cx={d.x} cy={d.y} r={5.5} fill="#7d4a16" opacity="0.42" />
+          <circle cx={d.x} cy={d.y} r={4.15} fill="url(#ea-contact)" />
+          <circle cx={d.x - 1.15} cy={d.y - 1.25} r={1.15} fill="#ffffff" opacity="0.9" />
         </g>
       ))}
 
-      <rect x="0.75" y="0.75" width="318.5" height="218.5" rx="14" fill="none" stroke="#ffffff" strokeOpacity="0.4" />
+      {/* top gloss line along the film brow */}
+      <path d="M60 50.5 H244" stroke="#fff6dd" strokeOpacity="0.6" strokeWidth="1.1" strokeLinecap="round" />
+
+      <rect x="0.75" y="0.75" width="318.5" height="218.5" rx="14" fill="none" stroke="#ffffff" strokeOpacity="0.45" />
     </svg>
   );
 }
@@ -944,10 +855,10 @@ export function VisionComparison() {
           </figcaption>
         </figure>
         <figure className="vision-panel vision-panel--after">
-          <ClearVisionScene />
+          <ElectrodeArrayScene />
           <figcaption className="vision-panel__cap">
-            <span className="vision-panel__badge">WITH ARGUS II · CLEAR VISION</span>
-            <span className="vision-panel__sub">Bright, detailed scene · shapes, light and colour</span>
+            <span className="vision-panel__badge">ARGUS II · ELECTRODE ARRAY</span>
+            <span className="vision-panel__sub">6 × 10 grid · 60 electrodes pattern the light</span>
           </figcaption>
         </figure>
       </div>

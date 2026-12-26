@@ -37,7 +37,7 @@ export function RetinalImplant() {
   const coilLed = useRef<THREE.MeshBasicMaterial>(null);
   const caseLed = useRef<THREE.MeshBasicMaterial>(null);
   const levels = useRef(new Float32Array(COUNT));
-  const weight = useRef({ tech: 0, exploded: 0, phase: 0 });
+  const weight = useRef({ tech: 0, exploded: 0, closing: 0, phase: 0 });
 
   const geo = useMemo(() => {
     // Polyimide ribbon: leaves the case bottom, sweeps down and tucks under the
@@ -118,8 +118,12 @@ export function RetinalImplant() {
 
     const targetTech = scene.zone === 'tech' ? bell(scene.tech * 5 - 0.5, 4, 0.62) : 0;
     const targetExploded = scene.zone === 'exploded' ? 0.42 * smoothstep(0.45, 0.95, scene.explodedEnter) : 0;
+    // Closing showcase: a gentler shimmer so the array still reads in the trio.
+    const targetClosing =
+      scene.zone === 'details' ? 0.86 * smoothstep(0.5, 0.985, scene.finalEnter) : 0;
     st.tech = damp(st.tech, targetTech, 3.0, dt);
     st.exploded = damp(st.exploded, targetExploded, 3.0, dt);
+    st.closing = damp(st.closing, targetClosing, 3.0, dt);
 
     const glow = glowRef.current;
     if (glow) {
@@ -132,7 +136,7 @@ export function RetinalImplant() {
           const swell = 0.5 + 0.5 * Math.sin(t * 1.15 - 0.32 * c - 0.18 * r + 0.7);
           if (reduced) {
             const radial = 0.5 + 0.5 * Math.cos((c - 4.5) * 0.42 + (r - 2.5) * 0.3);
-            target = st.tech * (0.18 + 0.3 * radial) + st.exploded * 0.24;
+            target = st.tech * (0.18 + 0.3 * radial) + st.exploded * 0.24 + st.closing * (0.2 + 0.34 * radial);
           } else {
             const wave = 0.5 + 0.5 * Math.sin(t * 2.1 - c * 0.62 - r * 0.31);
             const crisp = wave * wave * (3 - 2 * wave);
@@ -141,6 +145,7 @@ export function RetinalImplant() {
             target =
               st.tech * (0.15 + 0.68 * crisp * crisp + 0.2 * swell + sweep) +
               st.exploded * (0.18 + 0.26 * swell) +
+              st.closing * (0.16 + 0.52 * crisp * crisp + 0.14 * swell + sweep * 0.7) +
               0.02 * crisp;
           }
           target = clamp(target, 0, 1.05);
@@ -155,7 +160,7 @@ export function RetinalImplant() {
       if (glow.instanceColor) glow.instanceColor.needsUpdate = true;
     }
 
-    const bias = Math.max(st.tech, st.exploded);
+    const bias = Math.max(st.tech, st.exploded, st.closing);
     const pulse = reduced ? 0.82 : 0.76 + 0.24 * (0.5 + 0.5 * Math.sin(t * 2.0));
     if (caseLed.current) {
       caseLed.current.opacity = (0.42 + 0.5 * bias) * pulse + 0.12;
