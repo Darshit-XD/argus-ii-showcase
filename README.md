@@ -10,6 +10,15 @@ Built with Vite, React, TypeScript, Three.js (React Three Fiber + Drei), GSAP Sc
 
 Deployed automatically to GitHub Pages from `main` via GitHub Actions (`.github/workflows/deploy.yml`).
 
+### Netlify
+
+`netlify.toml` pins the Netlify build to `npm run build` with Node 22 and publishes `dist` (cached immutable `/assets/*`). Connect the repository to Netlify and set the site name to `argus-2-darshit` for **https://argus-2-darshit.netlify.app**, or deploy a local build:
+
+```bash
+npm run build
+npx netlify-cli deploy --prod --dir=dist --site=argus-2-darshit
+```
+
 ## Run locally
 
 ```bash
