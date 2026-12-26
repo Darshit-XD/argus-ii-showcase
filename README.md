@@ -29,7 +29,7 @@ npm run preview
 ## Highlights
 
 - Bright, white, multi-colour editorial theme with a light-tuned Three.js model
-- Cinematic opening cutscene: 60 electrodes ignite across a 6 × 10 phosphene field as LIGHT → SIGNAL → PERSPECTIVE kinetic type, then an iris opens onto the live hero (skippable, static card under reduced motion)
+- Editorial opening cutscene: a quiet ARGUS II title card as the 60-electrode 6 × 10 constellation lights up in a diagonal cobalt wave, then an iris opens onto the live hero (skippable, static card under reduced motion)
 - Floating glass navigation, oversized wordmark hero, and a 3D glasses model that stays on stage through every chapter (including How It Works and Specifications)
 - Procedural Argus II eyewear (`src/three/ArgusGlasses.tsx` + `src/three/glassesModel.ts`): wrapped obsidian-acetate rims, a keyhole bridge with subtle tucked nose pads, clear coated lenses with softbox reflections, swept temples with titanium hinges and ear socks, and a bridge-mounted camera pod with a convex coated front element
 - Realistic procedural hardware for the rest of the system: a bead-blasted graphite video processing unit with a layered satin-titanium bumper and bezel, a glossy obsidian glass faceplate carrying a supersampled ARGUS II identity label, a lower control deck with punched speaker perforations, knurled rotary dial, tactile key, corner socket screws and strain-relieved cable boot (plus a micro-ruled rear spec label); a silicone-encapsulated receiver coil, satin titanium hermetic case and amber Kapton 6 × 10 electrode array with gold fan-out traces and platinum contacts; and distinct external transmitter / implanted receiver telemetry coils
@@ -43,17 +43,16 @@ npm run preview
 
 ## Opening cutscene
 
-`src/components/IntroCutscene.tsx` replaces the old preloader with a ~4.4 s opening sequence that plays once on load and then hands off to the live hero.
+`src/components/IntroCutscene.tsx` replaces the old preloader with a calm ~3.8 s editorial title card that plays once on load and then hands off to the live hero.
 
-- `src/components/cutsceneCanvas.ts` draws the field on a 2D canvas: the 60 electrodes of the Argus II 6 × 10 array ignite outward from the centre inside slowly rotating instrument reticle rings, with neighbour links, ignition rings, cached glow sprites, drifting phosphene motes, an activation sweep and light rays spilling past the aperture. It is DPR-aware (capped at 2) and deterministic (seeded PRNG), so every visit plays the same sequence.
-- The whole sequence is printed on the site's light paper palette — ink typography, soft cobalt / teal / violet / coral / amber washes, coloured electrodes and motes on a `#e6effb`–`#ffffff` wash — so the iris opens cleanly into the white hero with no dark flash.
-- `src/components/cutsceneTimeline.ts` owns the shared timing (`CUTSCENE`): acts at 0 / 1000 / 2150 ms, electrode ignition 720–1860 ms, iris opens at 2550 ms and clears the viewport at 4150 ms, unmount at 4400 ms.
-- Kinetic typography (Framer Motion) swaps **LIGHT** (capture) → **SIGNAL** (translate) → **PERSPECTIVE** (perceive) above the array, with the electrode counter reaching 60/60 and a progress line with phase ticks.
-- The reveal is a CSS `mask-image` radial gradient on `.cutscene__world`, centred on the reticle (`--cutscene-cx` / `--cutscene-cy`), with an unmasked glowing `.cutscene__iris` rim and canvas light spill around it. `onReveal` fires at 2550 ms so the hero wordmark, model and camera are already in motion beneath the aperture; `onFinished` unlocks scroll and unmounts.
+- `src/components/cutsceneCanvas.ts` draws one quiet motif on a 2D canvas: the 60 electrodes of the Argus II 6 × 10 array as cobalt beads on light paper. A diagonal wave lights them left to right (~450–1500 ms), each bead popping with a soft halo, then the constellation settles and breathes gently. It is DPR-aware (capped at 2) and deterministic.
+- The lock-up is centred on a bright paper gradient with faint cobalt / violet / teal / coral corner washes: a mono **BIONIC VISION SYSTEM** eyebrow, a large ink-to-cobalt **ARGUS II** wordmark, the electrode constellation, and the tagline *Sixty points of light. One new perspective.*
+- `src/components/cutsceneTimeline.ts` owns the shared timing (`CUTSCENE`): eyebrow and title fade up at 100–1070 ms, electrode ignition 450–1500 ms, tagline 1180–1900 ms, iris opens at 2350 ms and clears the viewport at 3650 ms, unmount at 3800 ms.
+- The reveal is a CSS `mask-image` radial gradient on `.cutscene__world` at 50% / 50%: the aperture opens over the live page while the lock-up fades and eases forward, with a glowing `.cutscene__iris` rim around the hole. `onReveal` fires at 2350 ms so the hero wordmark, model and camera are already in motion beneath the aperture; `onFinished` unlocks scroll and unmounts.
 - **Skip intro** (auto-focused for keyboard users, clickable) or the `Esc` key immediately wakes the hero and removes the cutscene.
 - Under `prefers-reduced-motion: reduce` the canvas, iris and animation are replaced by a static ARGUS II brand card shown for ~650 ms before the hero.
 - The timeline accumulates frame time (clamped per frame) instead of wall-clock time, so a slow first WebGL shader compile pauses the intro rather than consuming it unseen.
-- Layout: centred copy and reticle on desktop and portrait (tighter below 640 px), and a left-copy / right-array split with a right-shifted iris on short landscape screens.
+- Layout: the centred lock-up scales down on phones and short landscape screens (smaller title, canvas and gaps) and clears the header and footer credit; the footer shows the educational-exhibit credit only.
 
 ## Animated gradient component
 

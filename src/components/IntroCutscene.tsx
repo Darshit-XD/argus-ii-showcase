@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { useCallback, useEffect, useRef } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { ArgusMark } from './Logo';
 import { createCutsceneRenderer } from './cutsceneCanvas';
-import { CUTSCENE, CUTSCENE_PHASES, clamp01, easeInOutCubic, smooth01 } from './cutsceneTimeline';
+import { CUTSCENE, clamp01, easeInOutCubic, easeOutCubic, smooth01 } from './cutsceneTimeline';
 
 interface Props {
   /** Fired when the iris begins to open, so the hero and model can animate in underneath. */
@@ -11,32 +11,25 @@ interface Props {
   onFinished: () => void;
 }
 
-const EASE = [0.16, 1, 0.3, 1] as const;
-const PHASE_WORD_LONG = 'PERSPECTIVE';
-
-function readViewportCenter(root: HTMLElement) {
-  const cs = getComputedStyle(root);
-  const cxPct = parseFloat(cs.getPropertyValue('--cutscene-cx'));
-  const cyPct = parseFloat(cs.getPropertyValue('--cutscene-cy'));
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const cx = vw * ((Number.isFinite(cxPct) ? cxPct : 50) / 100);
-  const cy = vh * ((Number.isFinite(cyPct) ? cyPct : 54) / 100);
-  const maxRadius = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 70;
-  return { maxRadius };
+/** Fade-and-rise a title element from the shared timeline. */
+function revealCopy(el: HTMLElement | null, t: number, start: number, duration: number, rise: number) {
+  if (!el) return;
+  const p = easeOutCubic(clamp01((t - start) / duration));
+  el.style.opacity = p >= 0.999 ? '1' : p.toFixed(3);
+  el.style.transform = p >= 0.999 ? 'none' : `translate3d(0, ${((1 - p) * rise).toFixed(2)}px, 0)`;
 }
 
 export function IntroCutscene({ onReveal, onFinished }: Props) {
   const reduced = useReducedMotion() ?? false;
-  const [phase, setPhase] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const coreRef = useRef<HTMLDivElement>(null);
+  const eyebrowRef = useRef<HTMLParagraphElement>(null);
+  const titleRef = useRef<HTMLParagraphElement>(null);
+  const taglineRef = useRef<HTMLParagraphElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const irisRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
-  const copyRef = useRef<HTMLDivElement>(null);
-  const fillRef = useRef<HTMLSpanElement>(null);
-  const countRef = useRef<HTMLSpanElement>(null);
 
   const revealRef = useRef(onReveal);
   revealRef.current = onReveal;
@@ -44,7 +37,6 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
   finishRef.current = onFinished;
   const revealedRef = useRef(false);
   const finishedRef = useRef(false);
-  const pointerRef = useRef({ x: 0, y: 0 });
 
   const revealOnce = useCallback(() => {
     if (revealedRef.current) return;
@@ -75,19 +67,6 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [skip]);
 
-  // Pointer parallax for the canvas atmosphere.
-  useEffect(() => {
-    if (reduced) return;
-    const onMove = (e: PointerEvent) => {
-      pointerRef.current = {
-        x: (e.clientX / window.innerWidth) * 2 - 1,
-        y: (e.clientY / window.innerHeight) * 2 - 1,
-      };
-    };
-    window.addEventListener('pointermove', onMove, { passive: true });
-    return () => window.removeEventListener('pointermove', onMove);
-  }, [reduced]);
-
   // Static, very short fallback for reduced motion.
   useEffect(() => {
     if (!reduced) return;
@@ -96,30 +75,31 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
     return () => window.clearTimeout(timer);
   }, [reduced, revealOnce, finishOnce]);
 
-  // Main cutscene timeline: canvas, phase typography, iris mask, counter.
+  // Main cutscene timeline: constellation canvas, title fade-ups, iris mask.
   useEffect(() => {
     if (reduced) return;
     const root = rootRef.current;
     const world = worldRef.current;
+    const core = coreRef.current;
     const canvas = canvasRef.current;
     const iris = irisRef.current;
-    if (!root || !world || !canvas || !iris) return;
+    if (!root || !world || !core || !canvas || !iris) return;
 
-    const renderer = createCutsceneRenderer(canvas, root);
-    let maxRadius = readViewportCenter(root).maxRadius;
+    const renderer = createCutsceneRenderer(canvas);
+    const measure = () => Math.hypot(window.innerWidth / 2, window.innerHeight / 2) + 70;
+    let maxRadius = measure();
     const onResize = () => {
       renderer.resize();
-      maxRadius = readViewportCenter(root).maxRadius;
+      maxRadius = measure();
     };
     window.addEventListener('resize', onResize);
 
     let raf = 0;
     let cancelled = false;
-    let lastPhase = 0;
-    let lastCount = -1;
     let maskStarted = false;
     let lastIrisSize = -1;
     let lastIrisOpacity = '';
+    let lastCopyKey = '';
     // Accumulate frame time rather than wall-clock: if the main thread stalls
     // while WebGL compiles its shaders, the intro pauses instead of expiring
     // unseen. The clamp skips long stalls (tab switch, shader compile).
@@ -131,17 +111,7 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
       if (lastFrame === 0) lastFrame = now;
       elapsed += Math.min(Math.max(0, now - lastFrame), 250);
       lastFrame = now;
-      const time = elapsed / 1000;
-
-      // ---- phase typography ------------------------------------------------
-      let nextPhase = 0;
-      for (let i = 0; i < CUTSCENE.phases.length; i++) {
-        if (elapsed >= CUTSCENE.phases[i]) nextPhase = i;
-      }
-      if (nextPhase !== lastPhase) {
-        lastPhase = nextPhase;
-        setPhase(nextPhase);
-      }
+      const t = elapsed / 1000;
 
       // ---- iris reveal -----------------------------------------------------
       if (elapsed >= CUTSCENE.revealAt) revealOnce();
@@ -150,7 +120,7 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
       const radius = revealP <= 0 ? 0 : maxRadius * eased;
 
       if (revealP > 0) {
-        const mask = `radial-gradient(circle at var(--cutscene-cx) var(--cutscene-cy), rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) ${radius.toFixed(1)}px, #000 ${(radius + 1.6).toFixed(1)}px)`;
+        const mask = `radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) ${radius.toFixed(1)}px, #000 ${(radius + 1.6).toFixed(1)}px)`;
         world.style.setProperty('-webkit-mask-image', mask);
         world.style.setProperty('mask-image', mask);
         maskStarted = true;
@@ -179,29 +149,21 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
         iris.style.opacity = '0';
       }
 
-      // ---- kinetic typography fades out as the iris takes over -------------
-      if (copyRef.current) {
-        const copyFade = 1 - smooth01(0.06, 0.3, revealP);
-        copyRef.current.style.opacity = copyFade >= 0.999 ? '' : copyFade.toFixed(3);
+      // ---- title lock-up ---------------------------------------------------
+      revealCopy(eyebrowRef.current, t, 0.1, 0.6, 10);
+      revealCopy(titleRef.current, t, 0.22, 0.85, 22);
+      revealCopy(taglineRef.current, t, 1.18, 0.72, 10);
+      const copyKey = `${revealP.toFixed(3)}`;
+      if (copyKey !== lastCopyKey) {
+        lastCopyKey = copyKey;
+        const fade = 1 - smooth01(0.015, 0.26, revealP);
+        core.style.opacity = fade >= 0.999 ? '' : fade.toFixed(3);
+        const lift = 1 + 0.045 * eased;
+        core.style.transform = revealP > 0 && revealP < 1 ? `scale(${lift.toFixed(4)})` : '';
       }
 
-      // ---- progress line ---------------------------------------------------
-      if (fillRef.current) {
-        fillRef.current.style.transform = `scaleX(${clamp01(elapsed / CUTSCENE.duration).toFixed(4)})`;
-      }
-
-      // ---- canvas ----------------------------------------------------------
-      const online = renderer.draw({
-        time,
-        revealP,
-        irisRadius: radius,
-        pointerX: pointerRef.current.x,
-        pointerY: pointerRef.current.y,
-      });
-      if (online !== lastCount) {
-        lastCount = online;
-        if (countRef.current) countRef.current.textContent = String(online).padStart(2, '0');
-      }
+      // ---- constellation ---------------------------------------------------
+      renderer.draw({ time: t });
 
       if (elapsed >= CUTSCENE.duration) {
         finishOnce();
@@ -238,10 +200,6 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
           </div>
         ) : (
           <>
-            <div className="cutscene__grid" aria-hidden="true" />
-            <canvas ref={canvasRef} className="cutscene__canvas" aria-hidden="true" />
-            <div className="cutscene__vignette" aria-hidden="true" />
-
             <header className="cutscene__top">
               <div className="cutscene__brand">
                 <ArgusMark size={28} />
@@ -256,91 +214,28 @@ export function IntroCutscene({ onReveal, onFinished }: Props) {
               </button>
             </header>
 
-            <div className="cutscene__copy" ref={copyRef} aria-hidden="true">
-              <div className="cutscene__kicker">
-                <span className="cutscene__kicker-index">0{phase + 1}</span>
-                <span className="cutscene__kicker-rule" />
-                <span className="cutscene__kicker-wrap">
-                  {CUTSCENE_PHASES.map((p, i) => (
-                    <motion.span
-                      key={p.kicker}
-                      className="cutscene__kicker-label"
-                      initial={false}
-                      animate={{
-                        opacity: i === phase ? 1 : 0,
-                        y: i === phase ? 0 : i < phase ? -7 : 7,
-                      }}
-                      transition={{ duration: 0.4, ease: EASE }}
-                    >
-                      {p.kicker}
-                    </motion.span>
-                  ))}
-                </span>
+            <div ref={coreRef} className="cutscene__core" aria-hidden="true">
+              <div className="cutscene__mast">
+                <p className="cutscene__eyebrow" ref={eyebrowRef}>
+                  Bionic vision system
+                </p>
+                <p className="cutscene__title" ref={titleRef}>
+                  ARGUS II
+                </p>
               </div>
-
-              <div className="cutscene__words">
-                {CUTSCENE_PHASES.map((p, i) => (
-                  <motion.span
-                    key={p.word}
-                    className={`cutscene__word${p.word === PHASE_WORD_LONG ? ' cutscene__word--long' : ''}`}
-                    initial={false}
-                    animate={{
-                      y: i === phase ? '0%' : i < phase ? '-114%' : '114%',
-                      opacity: i === phase ? 1 : 0,
-                      filter: i === phase ? 'blur(0px)' : 'blur(9px)',
-                    }}
-                    transition={{ duration: 0.72, ease: EASE }}
-                  >
-                    {p.word}
-                  </motion.span>
-                ))}
-              </div>
-
-              <div className="cutscene__captions">
-                {CUTSCENE_PHASES.map((p, i) => (
-                  <motion.p
-                    key={p.word}
-                    className="cutscene__caption"
-                    initial={false}
-                    animate={{ opacity: i === phase ? 1 : 0, y: i === phase ? 0 : 8 }}
-                    transition={{ duration: 0.5, ease: EASE, delay: i === phase ? 0.12 : 0 }}
-                  >
-                    {p.caption}
-                  </motion.p>
-                ))}
-              </div>
+              <canvas ref={canvasRef} className="cutscene__canvas" width={720} height={360} />
+              <p className="cutscene__tagline" ref={taglineRef}>
+                Sixty points of light. One new perspective.
+              </p>
             </div>
 
             <footer className="cutscene__bottom">
-              <div className="cutscene__bottom-row">
-                <span className="cutscene__credit">
-                  <span className="cutscene__credit-full">
-                    SECOND SIGHT MEDICAL PRODUCTS <span className="cutscene__credit-dot">·</span>{' '}
-                  </span>
-                  EDUCATIONAL EXHIBIT
+              <span className="cutscene__credit">
+                <span className="cutscene__credit-full">
+                  SECOND SIGHT MEDICAL PRODUCTS <span className="cutscene__credit-dot">·</span>{' '}
                 </span>
-                <span className="cutscene__stat" aria-hidden="true">
-                  <span className="cutscene__stat-label">ELECTRODES ONLINE</span>
-                  <span className="cutscene__stat-value">
-                    <span ref={countRef}>00</span>
-                    <span className="cutscene__stat-total">/60</span>
-                  </span>
-                </span>
-              </div>
-              <div className="cutscene__progress" aria-hidden="true">
-                <span ref={fillRef} className="cutscene__progress-fill" />
-                {CUTSCENE.phases.slice(1).map((ms) => (
-                  <span
-                    key={ms}
-                    className="cutscene__progress-mark"
-                    style={{ left: `${(ms / CUTSCENE.duration) * 100}%` }}
-                  />
-                ))}
-                <span
-                  className="cutscene__progress-mark cutscene__progress-mark--reveal"
-                  style={{ left: `${(CUTSCENE.revealAt / CUTSCENE.duration) * 100}%` }}
-                />
-              </div>
+                EDUCATIONAL EXHIBIT
+              </span>
             </footer>
           </>
         )}

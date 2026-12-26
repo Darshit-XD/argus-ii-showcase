@@ -353,13 +353,14 @@ html.scroll-locked body {
 }
 
 /* --------------------------------------------------------------------------
-   Opening cutscene — electrode field lighting up, then an iris opens onto
-   the live hero. The canvas and typography are masked out by the aperture.
+   Opening cutscene — a quiet editorial title card: the 60-electrode
+   constellation lights up in cobalt, then an iris opens onto the live hero.
+   The canvas and lock-up are masked out by the aperture.
    -------------------------------------------------------------------------- */
 
 .cutscene {
   --cutscene-cx: 50%;
-  --cutscene-cy: 58%;
+  --cutscene-cy: 50%;
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -373,9 +374,13 @@ html.scroll-locked body {
   inset: 0;
   overflow: hidden;
   background:
-    radial-gradient(86% 80% at var(--cutscene-cx) var(--cutscene-cy), #ffffff 0%, #f2f7fd 42%, #e6effb 76%, #dbe7f7 100%);
+    radial-gradient(42% 44% at 14% 10%, rgba(37, 99, 235, 0.13), transparent 70%),
+    radial-gradient(38% 40% at 88% 14%, rgba(122, 92, 230, 0.1), transparent 72%),
+    radial-gradient(40% 42% at 84% 88%, rgba(13, 148, 136, 0.1), transparent 72%),
+    radial-gradient(36% 38% at 10% 86%, rgba(224, 97, 76, 0.07), transparent 72%),
+    radial-gradient(86% 80% at var(--cutscene-cx) var(--cutscene-cy), #ffffff 0%, #f4f8fd 46%, #e7effa 100%);
   isolation: isolate;
-  animation: cutscene-world-in 480ms ease-out both;
+  animation: cutscene-world-in 420ms ease-out both;
 }
 
 @keyframes cutscene-world-in {
@@ -385,35 +390,6 @@ html.scroll-locked body {
   to {
     opacity: 1;
   }
-}
-
-.cutscene__grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(15, 40, 68, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 40, 68, 0.06) 1px, transparent 1px);
-  background-size: 88px 88px;
-  -webkit-mask-image: radial-gradient(64% 58% at var(--cutscene-cx) var(--cutscene-cy), #000, transparent 78%);
-  mask-image: radial-gradient(64% 58% at var(--cutscene-cx) var(--cutscene-cy), #000, transparent 78%);
-  opacity: 0.9;
-  pointer-events: none;
-}
-
-.cutscene__canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.cutscene__vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(120% 98% at 50% 48%, transparent 46%, rgba(111, 143, 187, 0.22) 100%);
 }
 
 /* ---- header ------------------------------------------------------------- */
@@ -523,106 +499,81 @@ html.scroll-locked body {
   color: var(--silver);
 }
 
-/* ---- kinetic copy ------------------------------------------------------- */
+/* ---- centred lock-up ---------------------------------------------------- */
 
-.cutscene__copy {
+.cutscene__core {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: clamp(72px, 9.4vh, 104px);
-  z-index: 3;
+  inset: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-inline: 20px;
+  justify-content: center;
+  gap: clamp(18px, 3vh, 30px);
+  padding: clamp(76px, 9vh, 96px) 20px clamp(56px, 7vh, 72px);
   text-align: center;
   pointer-events: none;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
 }
 
-.cutscene__kicker {
-  display: inline-flex;
+.cutscene__mast {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: clamp(8px, 1.2vh, 12px);
+}
+
+.cutscene__eyebrow {
+  margin: 0;
+  padding-left: 0.34em;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.28em;
+  font-size: clamp(0.54rem, 0.7vw, 0.66rem);
+  letter-spacing: 0.34em;
   text-transform: uppercase;
-  color: var(--steel);
-}
-
-.cutscene__kicker-index {
-  letter-spacing: 0.14em;
   color: var(--blue);
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
-.cutscene__kicker-rule {
-  width: 26px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(37, 99, 235, 0.15), rgba(37, 99, 235, 0.85));
-}
-
-.cutscene__kicker-wrap {
-  display: inline-grid;
-  overflow: hidden;
-  padding-block: 2px;
-}
-
-.cutscene__kicker-label {
-  grid-area: 1 / 1;
-  padding-left: 0.28em;
-  white-space: nowrap;
-  color: var(--silver);
-}
-
-.cutscene__words {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  margin-top: clamp(8px, 1.4vh, 16px);
-  padding-block: 0.06em;
-}
-
-.cutscene__word {
-  grid-area: 1 / 1;
-  display: block;
-  padding-left: 0.045em;
-  font-size: clamp(2.6rem, min(7.4vw, 10.5vh), 7rem);
+.cutscene__title {
+  margin: 0;
+  padding-left: 0.09em;
+  font-size: clamp(2.7rem, min(7.6vw, 12.5vh), 6.6rem);
   font-weight: 600;
   line-height: 0.95;
-  letter-spacing: 0.045em;
+  letter-spacing: 0.09em;
   white-space: nowrap;
   color: var(--ink);
-  background: linear-gradient(178deg, #0b1728 8%, #16325a 46%, #2563eb 96%);
+  background: linear-gradient(176deg, #0a1626 6%, #17335c 48%, #2563eb 98%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  will-change: transform, opacity, filter;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
-.cutscene__word--long {
-  padding-left: 0.025em;
-  font-size: clamp(1.9rem, min(9.2vw, 8.4vh), 5.8rem);
-  letter-spacing: 0.025em;
+.cutscene__canvas {
+  display: block;
+  width: clamp(190px, min(55vw, 46vh), 380px);
+  height: auto;
+  aspect-ratio: 2 / 1;
+  pointer-events: none;
 }
 
-.cutscene__captions {
-  display: grid;
-  place-items: center;
-  min-height: 1.6em;
-  margin-top: clamp(10px, 1.6vh, 18px);
-}
-
-.cutscene__caption {
-  grid-area: 1 / 1;
-  max-width: 52ch;
-  font-size: clamp(0.78rem, 0.95vw, 0.94rem);
+.cutscene__tagline {
+  margin: 0;
+  max-width: 36ch;
+  font-size: clamp(0.82rem, 1.05vw, 0.98rem);
   line-height: 1.55;
-  color: rgba(34, 54, 78, 0.68);
+  letter-spacing: 0.005em;
+  color: rgba(34, 54, 78, 0.66);
   text-wrap: balance;
+  opacity: 0;
+  will-change: transform, opacity;
 }
 
-/* ---- footer / telemetry ------------------------------------------------- */
+/* ---- footer credit ------------------------------------------------------ */
 
 .cutscene__bottom {
   position: absolute;
@@ -630,18 +581,8 @@ html.scroll-locked body {
   right: 0;
   bottom: 0;
   z-index: 4;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
   padding: 0 clamp(20px, 3.4vw, 48px) clamp(18px, 2.6vh, 30px);
   pointer-events: none;
-}
-
-.cutscene__bottom-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
 }
 
 .cutscene__credit {
@@ -657,65 +598,6 @@ html.scroll-locked body {
   opacity: 0.55;
 }
 
-.cutscene__stat {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
-  font-family: var(--font-mono);
-}
-
-.cutscene__stat-label {
-  font-size: clamp(0.48rem, 0.55vw, 0.56rem);
-  letter-spacing: 0.2em;
-  color: rgba(34, 54, 78, 0.56);
-}
-
-.cutscene__stat-value {
-  min-width: 4.4ch;
-  font-size: clamp(1rem, 1.5vw, 1.35rem);
-  line-height: 1;
-  letter-spacing: 0.05em;
-  text-align: right;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.cutscene__stat-total {
-  margin-left: 2px;
-  font-size: 0.62em;
-  color: var(--blue);
-}
-
-.cutscene__progress {
-  position: relative;
-  height: 2px;
-  border-radius: 999px;
-  background: rgba(15, 40, 68, 0.1);
-}
-
-.cutscene__progress-fill {
-  position: absolute;
-  inset: 0;
-  display: block;
-  transform-origin: left center;
-  background: linear-gradient(90deg, #2563eb 0%, #0d9488 28%, #7a5ce6 56%, #e0614c 82%, #c7881c 100%);
-  box-shadow: 0 0 10px rgba(37, 99, 235, 0.32);
-  will-change: transform;
-}
-
-.cutscene__progress-mark {
-  position: absolute;
-  top: 50%;
-  width: 1px;
-  height: 8px;
-  margin-top: -4px;
-  background: rgba(15, 40, 68, 0.24);
-}
-
-.cutscene__progress-mark--reveal {
-  background: var(--blue);
-}
-
 /* ---- aperture rim ------------------------------------------------------- */
 
 .cutscene__iris {
@@ -727,14 +609,13 @@ html.scroll-locked body {
   height: 0;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  border: 1.5px solid rgba(37, 99, 235, 0.5);
+  border: 1.5px solid rgba(37, 99, 235, 0.55);
   box-shadow:
-    0 0 0 3px rgba(255, 255, 255, 0.92),
-    0 0 0 4.5px rgba(37, 99, 235, 0.2),
-    0 12px 36px 10px rgba(37, 99, 235, 0.26),
-    0 0 96px 30px rgba(122, 92, 230, 0.2),
-    inset 0 0 0 3px rgba(255, 255, 255, 0.85),
-    inset 0 0 34px 6px rgba(37, 99, 235, 0.22);
+    0 0 0 3px rgba(255, 255, 255, 0.94),
+    0 0 0 4.5px rgba(37, 99, 235, 0.18),
+    0 14px 44px 12px rgba(37, 99, 235, 0.24),
+    inset 0 0 0 3px rgba(255, 255, 255, 0.9),
+    inset 0 0 38px 8px rgba(37, 99, 235, 0.2);
   opacity: 0;
   pointer-events: none;
   will-change: width, height, opacity;
@@ -788,13 +669,9 @@ html.scroll-locked body {
   color: var(--blue);
 }
 
-/* ---- responsive cutscene layouts --------------------------------------- */
+/* ---- responsive cutscene layouts ---------------------------------------- */
 
 @media (max-width: 640px) {
-  .cutscene {
-    --cutscene-cy: 49%;
-  }
-
   .cutscene__top {
     padding: 16px 18px;
   }
@@ -825,37 +702,18 @@ html.scroll-locked body {
     font-size: 0.48rem;
   }
 
-  .cutscene__copy {
-    top: clamp(80px, 10.6vh, 108px);
-    padding-inline: 16px;
+  .cutscene__core {
+    gap: clamp(14px, 2.2vh, 22px);
+    padding: 76px 16px 56px;
   }
 
-  .cutscene__kicker {
-    gap: 9px;
-    font-size: 0.54rem;
-    letter-spacing: 0.22em;
+  .cutscene__title {
+    letter-spacing: 0.07em;
   }
 
-  .cutscene__kicker-rule {
-    width: 20px;
-  }
-
-  .cutscene__word {
-    font-size: clamp(2.6rem, min(12vw, 8.6vh), 4.6rem);
-  }
-
-  .cutscene__word--long {
-    font-size: clamp(1.9rem, min(9.4vw, 7vh), 3.4rem);
-  }
-
-  .cutscene__caption {
-    max-width: 34ch;
+  .cutscene__tagline {
+    padding-inline: 12px;
     font-size: 0.8rem;
-  }
-
-  .cutscene__bottom {
-    gap: 10px;
-    padding: 0 18px 16px;
   }
 
   .cutscene__credit {
@@ -866,32 +724,10 @@ html.scroll-locked body {
   .cutscene__credit-full {
     display: none;
   }
-
-  .cutscene__stat {
-    gap: 8px;
-  }
-
-  .cutscene__stat-label {
-    font-size: 0.46rem;
-    letter-spacing: 0.14em;
-  }
-
-  .cutscene__stat-value {
-    font-size: 1.05rem;
-  }
-
-  .cutscene__grid {
-    background-size: 64px 64px;
-  }
 }
 
-/* Short landscape screens: copy on the left, electrode array on the right. */
+/* Short landscape screens: tighten the lock-up so it clears the header. */
 @media (orientation: landscape) and (max-height: 640px) {
-  .cutscene {
-    --cutscene-cx: 70%;
-    --cutscene-cy: 50%;
-  }
-
   .cutscene__top {
     padding: 13px clamp(16px, 3vw, 32px);
   }
@@ -919,54 +755,33 @@ html.scroll-locked body {
     font-size: 0.48rem;
   }
 
-  .cutscene__copy {
-    left: clamp(20px, 4.6vw, 48px);
-    right: auto;
-    top: 50%;
-    width: min(45vw, 560px);
-    align-items: flex-start;
-    padding-inline: 0;
-    text-align: left;
-    transform: translateY(-50%);
+  .cutscene__core {
+    gap: clamp(10px, 2.6vh, 18px);
+    padding: 56px 16px 40px;
   }
 
-  .cutscene__kicker {
-    gap: 9px;
-    font-size: 0.54rem;
-    letter-spacing: 0.2em;
+  .cutscene__mast {
+    gap: 6px;
   }
 
-  .cutscene__kicker-rule {
-    width: 18px;
+  .cutscene__eyebrow {
+    font-size: 0.5rem;
   }
 
-  .cutscene__words {
-    justify-items: start;
-    margin-top: 6px;
+  .cutscene__title {
+    font-size: clamp(2rem, min(6vw, 11vh), 4rem);
   }
 
-  .cutscene__word {
-    font-size: clamp(1.9rem, min(5.6vw, 12.5vh), 4.2rem);
+  .cutscene__canvas {
+    width: clamp(160px, min(42vw, 44vh), 300px);
   }
 
-  .cutscene__word--long {
-    font-size: clamp(1.5rem, min(4.4vw, 10vh), 3.2rem);
-  }
-
-  .cutscene__captions {
-    justify-items: start;
-    margin-top: 8px;
-  }
-
-  .cutscene__caption {
-    max-width: 40ch;
-    font-size: clamp(0.66rem, 1.1vw, 0.8rem);
-    text-align: left;
+  .cutscene__tagline {
+    font-size: 0.72rem;
   }
 
   .cutscene__bottom {
-    gap: 9px;
-    padding: 0 clamp(16px, 3vw, 32px) 13px;
+    padding: 0 clamp(16px, 3vw, 32px) 12px;
   }
 
   .cutscene__credit {
@@ -976,23 +791,6 @@ html.scroll-locked body {
 
   .cutscene__credit-full {
     display: none;
-  }
-
-  .cutscene__stat {
-    gap: 8px;
-  }
-
-  .cutscene__stat-label {
-    font-size: 0.44rem;
-    letter-spacing: 0.14em;
-  }
-
-  .cutscene__stat-value {
-    font-size: 0.95rem;
-  }
-
-  .cutscene__grid {
-    background-size: 56px 56px;
   }
 }
 

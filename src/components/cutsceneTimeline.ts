@@ -1,41 +1,22 @@
 /**
  * Shared timing for the opening cutscene. One wall-clock timeline drives the
- * canvas phosphene field, the kinetic typography, the iris wipe and the
- * hand-off into the hero (via `onReveal` at `revealAt`).
+ * electrode constellation, the title lock-up, the iris wipe and the hand-off
+ * into the hero (via `onReveal` at `revealAt`).
  */
 export const CUTSCENE = {
-  /** milliseconds since mount when each act's word enters */
-  phases: [0, 1000, 2150] as const,
-  /** electrode ignition window */
-  ignitionStart: 720,
-  ignitionEnd: 1860,
+  /** ms after mount when the first electrode lights */
+  ignitionStart: 450,
+  /** ms by which the 60-electrode constellation has fully lit */
+  ignitionEnd: 1500,
   /** the iris begins opening over the live site */
-  revealAt: 2550,
+  revealAt: 2350,
   /** the aperture has cleared the whole viewport */
-  revealEnd: 4150,
+  revealEnd: 3650,
   /** unmount hand-off */
-  duration: 4400,
+  duration: 3800,
   /** short static version for `prefers-reduced-motion: reduce` */
   reducedDuration: 650,
 } as const;
-
-export const CUTSCENE_PHASES = [
-  {
-    kicker: 'CAPTURE',
-    word: 'LIGHT',
-    caption: 'Captured through the glasses-mounted camera.',
-  },
-  {
-    kicker: 'TRANSLATE',
-    word: 'SIGNAL',
-    caption: 'Translated into patterns of stimulation across 60 electrodes.',
-  },
-  {
-    kicker: 'PERCEIVE',
-    word: 'PERSPECTIVE',
-    caption: 'Engineering a new perspective on the visual world.',
-  },
-] as const;
 
 export function clamp01(value: number) {
   return Math.min(1, Math.max(0, value));
